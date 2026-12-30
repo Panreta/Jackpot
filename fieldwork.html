@@ -34,6 +34,8 @@ button { cursor: pointer; }
 header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; margin-bottom: 14px; }
 h1 { font-family: var(--f-display); font-weight: 800; font-size: 40px; letter-spacing: .02em; margin: 0; line-height: 1; text-transform: uppercase; }
 .tagline { color: var(--muted); margin: 0; flex: 1 1 260px; min-width: 0; }
+.home { font-size: 13px; color: var(--muted); text-decoration: none; }
+.home:hover { text-decoration: underline; }
 .tablebox { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
 .tablebox input { width: 110px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); text-transform: lowercase; }
 .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 12px; font-weight: 600; }
@@ -128,6 +130,7 @@ form.clueform select { padding: 8px; border: 1px solid var(--line); border-radiu
       <input id="tableInput" type="text" maxlength="20" aria-label="Table name" autocomplete="off">
       <button class="btn" type="submit">Go</button>
     </form>
+    <a class="home" href="../">← All games</a>
   </header>
 
   <div class="banner" id="banner" hidden></div>

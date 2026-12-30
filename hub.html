@@ -1,0 +1,43 @@
+<title>Jackpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Big+Shoulders+Stencil+Display:wght@800&family=Bungee&display=swap">
+<script>
+// Old Fieldwork invite links pointed at the site root.
+if (location.hash.startsWith("#table-")) location.replace("fieldwork/" + location.hash);
+</script>
+<style>
+:root { --bg: #EEEEF0; --surface: #FFFFFF; --ink: #17141F; --muted: #5E5A6A; --line: #D6D4DC; --ember: #CF4E1B; --a: #D12F6C; --stage: #15121D; --hi: #E8B800; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0F0E13; --surface: #1A1821; --ink: #ECEAF2; --muted: #A09CAD; --line: #2D2A36; --ember: #EC6A36; --a: #F0508C; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0F0E13; --surface: #1A1821; --ink: #ECEAF2; --muted: #A09CAD; --line: #2D2A36; --ember: #EC6A36; --a: #F0508C; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: "Archivo", system-ui, sans-serif; font-size: 16px; line-height: 1.45; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); }
+h1 { font-family: "Bungee", sans-serif; font-weight: 400; font-size: 40px; margin: 0 0 6px; line-height: 1; }
+.lead { color: var(--muted); margin: 0 0 28px; }
+.games { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+a.game { display: grid; gap: 8px; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-top: 6px solid var(--c); border-radius: 12px; padding: 18px; transition: transform .12s ease, border-color .12s; }
+a.game:hover { transform: translateY(-2px); border-color: var(--c); }
+a.game:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+a.game h2 { margin: 0; font-size: 28px; line-height: 1; color: var(--c); }
+a.game p { margin: 0; color: var(--muted); }
+.meta { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink); }
+.fw { --c: var(--ember); } .fw h2 { font-family: "Big Shoulders Stencil Display", sans-serif; text-transform: uppercase; font-size: 34px; }
+.rb { --c: var(--a); } .rb h2 { font-family: "Bungee", sans-serif; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { a.game { transition: none; } a.game:hover { transform: none; } }
+</style>
+<div class="wrap">
+  <h1>Jackpot</h1>
+  <p class="lead">Party games you play online with friends. Pick one, then send the invite link.</p>
+  <div class="games">
+    <a class="game fw" href="fieldwork/">
+      <h2>Fieldwork</h2>
+      <p>Two teams, one spymaster each. Give one-word clues and find your contacts before the other team does.</p>
+      <span class="meta">4–8+ players · teams</span>
+    </a>
+    <a class="game rb" href="rhymebot/">
+      <h2>Rhyme Bot</h2>
+      <p>Fill in the blanks of a rap verse. A robot raps it head to head against your opponent, and the crowd votes.</p>
+      <span class="meta">3+ players · battles</span>
+    </a>
+  </div>
+</div>

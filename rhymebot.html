@@ -1,0 +1,952 @@
+<title>Rhyme Bot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Bungee&display=swap">
+<style>
+/* Layout: a dark battle stage with the robot MC on the left of the main column, players + scores as a side rail; stacks on phones. */
+:root {
+  --bg: #F1EEE8; --surface: #FFFFFF; --ink: #17141F; --muted: #686275; --line: #DAD5CC;
+  --a: #D12F6C; --b: #1180A6; --hi: #E8B800; --on: #FFFFFF;
+  --stage: #15121D; --stage-ink: #F4F1FA; --stage-dim: #5C5670; --metal: #2C2838; --metal-edge: #474158;
+  --f-display: "Bungee", "Archivo", Impact, sans-serif;
+  --f-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F0D14; --surface: #1A1722; --ink: #EDEAF3; --muted: #A29CB0; --line: #2D2938;
+  --a: #F0508C; --b: #2FB3DE; --hi: #F2C500; --stage: #08070B; --metal: #242031; --metal-edge: #3E3850; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0F0D14; --surface: #1A1722; --ink: #EDEAF3; --muted: #A29CB0; --line: #2D2938;
+  --a: #F0508C; --b: #2FB3DE; --hi: #F2C500; --stage: #08070B; --metal: #242031; --metal-edge: #3E3850; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 16px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
+a { color: inherit; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 14px; }
+h1 { font-family: var(--f-display); font-weight: 400; font-size: 34px; margin: 0; line-height: 1; }
+h1 span { color: var(--a); }
+.tagline { color: var(--muted); margin: 0; flex: 1 1 260px; min-width: 0; }
+.home { font-size: 13px; color: var(--muted); text-decoration: none; }
+.home:hover { text-decoration: underline; }
+.tablebox { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.tablebox input { width: 110px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); text-transform: lowercase; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 12px; font-weight: 600; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.big { padding: 10px 18px; font-size: 16px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* stage */
+.stage { background: radial-gradient(ellipse at 50% -10%, #3A2F55 0%, var(--stage) 60%); color: var(--stage-ink); border-radius: 14px; padding: 18px; min-height: 420px; display: grid; gap: 16px; align-content: start; position: relative; overflow: hidden; }
+.stagehead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: #B7B0C8; font-weight: 700; }
+.matchup { font-family: var(--f-display); font-size: clamp(18px, 3.4vw, 26px); line-height: 1.1; overflow-wrap: anywhere; }
+.matchup .vs { color: var(--hi); font-size: .7em; margin: 0 .35em; }
+.ca { color: var(--a); } .cb { color: var(--b); }
+.timer { font-family: var(--f-display); font-size: 20px; color: var(--hi); font-variant-numeric: tabular-nums; }
+.timer.low { color: #FF6B5A; }
+
+.mc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
+@media (max-width: 560px) { .mc { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+
+/* the robot */
+.bot, .bot * { box-sizing: border-box; }
+.bot { --glow: var(--hi); width: 140px; display: grid; justify-items: center; flex: none; }
+.bot .ant { width: 4px; height: 22px; background: var(--metal-edge); position: relative; }
+.bot .ant::before { content: ""; position: absolute; top: -10px; left: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 14px var(--glow); }
+.bot .head { width: 140px; background: linear-gradient(180deg, #3B3550, var(--metal)); border: 3px solid var(--metal-edge); border-radius: 22px; padding: 18px 16px 16px; display: grid; gap: 14px; justify-items: center; }
+.bot .eyes { display: flex; gap: 22px; }
+.bot .eyes i { width: 26px; height: 26px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 18px var(--glow); transition: background .3s, box-shadow .3s; }
+.bot .mouth { display: flex; gap: 4px; align-items: center; height: 34px; padding: 0 8px; background: #0B0A10; border-radius: 8px; }
+.bot .mouth i { width: 7px; height: 4px; border-radius: 2px; background: var(--glow); }
+.bot .neck { width: 50px; height: 12px; background: var(--metal-edge); }
+.bot .chest { width: 110px; height: 38px; background: var(--metal); border: 3px solid var(--metal-edge); border-radius: 10px 10px 4px 4px; display: flex; gap: 6px; align-items: center; justify-content: center; }
+.bot .chest b { width: 10px; height: 10px; border-radius: 50%; background: var(--stage-dim); }
+.bot.talk .chest b:nth-child(odd) { background: var(--glow); }
+.bot.talk { animation: bob .6s ease-in-out infinite; }
+.bot.talk .mouth i { animation: eq .3s ease-in-out infinite alternate; }
+.bot.talk .mouth i:nth-child(2) { animation-delay: -.1s; } .bot.talk .mouth i:nth-child(3) { animation-delay: -.22s; }
+.bot.talk .mouth i:nth-child(4) { animation-delay: -.05s; } .bot.talk .mouth i:nth-child(5) { animation-delay: -.17s; }
+.bot.talk .mouth i:nth-child(6) { animation-delay: -.26s; } .bot.talk .mouth i:nth-child(7) { animation-delay: -.12s; }
+.bot.idle .eyes i { animation: blink 4s infinite; }
+@keyframes eq { from { height: 4px; } to { height: 28px; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px) rotate(-1deg); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+
+/* lyrics */
+.lyrics { min-height: 190px; display: grid; gap: 6px; align-content: center; }
+.who { font-family: var(--f-display); font-size: clamp(22px, 4vw, 34px); line-height: 1.05; overflow-wrap: anywhere; }
+.verse { display: grid; gap: 4px; }
+.line { margin: 0; font-size: clamp(17px, 2.6vw, 23px); font-weight: 700; line-height: 1.35; }
+.w { opacity: .14; transition: opacity .12s; display: inline-block; }
+.w.on { opacity: 1; }
+.w.fill { color: var(--who, var(--hi)); font-weight: 850; border-bottom: 3px solid currentColor; }
+.w.now { animation: pop .3s ease; }
+@keyframes pop { 0% { transform: scale(1.35); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bot.talk, .bot.talk .mouth i, .bot.idle .eyes i, .w.now { animation: none; } .bot.talk .mouth i { height: 18px; } }
+
+/* cards (write / vote / result) */
+.panelgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .panelgrid { grid-template-columns: minmax(0, 1fr); } }
+.vcard { background: rgba(255,255,255,.06); border: 2px solid var(--c, var(--stage-dim)); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
+.vcard.ka { --c: var(--a); } .vcard.kb { --c: var(--b); }
+.vcard h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 19px; color: var(--c); overflow-wrap: anywhere; }
+.vcard p { margin: 0; font-size: 15px; line-height: 1.4; }
+.vcard .fillw { color: var(--c); font-weight: 800; }
+.vcard.win { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.vcard .btn { background: var(--c); color: var(--on); border-color: var(--c); justify-self: start; }
+.vcard .pts { font-family: var(--f-display); font-size: 28px; color: var(--c); line-height: 1; }
+.badge { display: inline-block; background: var(--hi); color: #17141F; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; margin-left: 6px; font-family: var(--f-body); }
+.status { color: #CFC9DD; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.08); color: #CFC9DD; }
+.chip.done { background: var(--hi); color: #17141F; font-weight: 700; }
+
+form.write { display: grid; gap: 12px; }
+.wline { margin: 0; font-size: clamp(16px, 2.4vw, 20px); font-weight: 700; line-height: 2.1; }
+.wline input { width: clamp(120px, 26vw, 200px); padding: 3px 8px; border: 0; border-bottom: 3px solid var(--hi); border-radius: 6px 6px 0 0; background: rgba(255,255,255,.1); color: var(--stage-ink); font-weight: 800; }
+.wline input::placeholder { color: #A9A2BC; font-weight: 500; font-size: .85em; }
+.stage .btn { background: transparent; color: var(--stage-ink); border-color: var(--stage-dim); }
+.stage .btn.primary { background: var(--hi); color: #17141F; border-color: var(--hi); }
+
+.board { display: grid; gap: 6px; }
+.brow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.06); font-size: 17px; font-weight: 700; }
+.brow .rk { font-family: var(--f-display); color: #B7B0C8; }
+.brow.first { background: color-mix(in srgb, var(--hi) 22%, transparent); }
+.brow.first .rk { color: var(--hi); }
+.brow .sc { font-family: var(--f-display); font-variant-numeric: tabular-nums; }
+.brow .nm { min-width: 0; overflow-wrap: anywhere; }
+.big-title { font-family: var(--f-display); font-size: clamp(26px, 5vw, 44px); line-height: 1.05; margin: 0; overflow-wrap: anywhere; }
+.center { text-align: center; justify-items: center; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.stage select { padding: 8px; border-radius: 6px; border: 1px solid var(--stage-dim); background: var(--stage); color: var(--stage-ink); }
+
+/* rail */
+.rail { display: grid; gap: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.panel h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.panel label { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+.panel input[type=text] { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.plist li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.plist .nm { min-width: 0; overflow-wrap: anywhere; }
+.plist .sc { font-variant-numeric: tabular-nums; font-weight: 700; }
+.plist .away { color: var(--muted); font-style: italic; }
+.you { font-weight: 700; }
+.note { font-size: 12px; color: var(--muted); margin: 0; }
+.rules { font-size: 13px; color: var(--muted); margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; max-width: calc(100% - 32px); z-index: 5; }
+.banner { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px dashed var(--line); color: var(--muted); margin-bottom: 12px; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Rhyme <span>Bot</span></h1>
+    <p class="tagline">Fill in the blanks of a rap verse. The robot spits it on stage, head to head, and the crowd picks the winner.</p>
+    <button class="btn" id="soundBtn" type="button">Sound: on</button>
+    <form class="tablebox" id="tableForm">
+      <span>Room</span>
+      <input id="tableInput" type="text" maxlength="20" aria-label="Room name" autocomplete="off">
+      <button class="btn" type="submit">Go</button>
+    </form>
+    <a class="home" href="../">← All games</a>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <div class="layout">
+    <main id="main" aria-live="polite"></main>
+
+    <aside class="rail">
+      <section class="panel">
+        <h2>You</h2>
+        <label for="nameInput">Stage name
+          <input id="nameInput" type="text" maxlength="20" placeholder="e.g. MC Toaster" autocomplete="off">
+        </label>
+        <button class="btn primary" id="joinBtn" type="button">Join the game</button>
+        <p class="note" id="youNote"></p>
+      </section>
+
+      <section class="panel">
+        <h2 id="playersHead">Players</h2>
+        <ul class="plist" id="plist"></ul>
+        <button class="btn" id="inviteBtn" type="button">Copy invite link</button>
+        <button class="btn" id="endBtn" type="button" hidden>End this game</button>
+      </section>
+
+      <section class="panel">
+        <h2>How to play</h2>
+        <ol class="rules">
+          <li>Everyone joins with a stage name. You need at least 3 players.</li>
+          <li>Each round, players are paired up into battles. Both rappers in a battle get the same verse with blanks.</li>
+          <li>Fill in your blanks before the clock runs out. Try to rhyme.</li>
+          <li>The robot raps both verses, one after the other.</li>
+          <li>Everyone not in that battle votes. Each vote is worth 100, and the winner gets a 100 bonus.</li>
+          <li>With an odd number of players, one person sits out each round and judges.</li>
+        </ol>
+      </section>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+// ---------- verse bank ----------
+// [hint] marks a blank. Both rappers in a battle get the same verse.
+const VERSES = [
+  ["Step to the mic, I'm the [job] of this town", "You rap like a [animal] in a [piece of clothing]", "My bars hit harder than [something heavy]", "So sit yourself down and go eat your [food]"],
+  ["They call me the [adjective] one, the legend, the boss", "I eat [plural noun] for breakfast with [condiment] sauce", "You came here to battle but you're [verb ending in -ing]", "Go home, little [insult], and stick to [hobby]"],
+  ["My flow is so cold it could freeze [a place]", "Your rhymes smell worse than [something gross]", "I've got more [plural noun] than you've got friends", "And your whole career is [rhymes with 'friends']"],
+  ["Rolling through the block in a [vehicle]", "With a [animal] in the back eating [snack]", "You talk a big game but you rap like a [object]", "I'm the [adjective] MC and I'm [rhymes with 'snack']"],
+  ["Ladies and gentlemen, the robot's online", "My mama said I'm smarter than a [household appliance]", "You can't stop me now, I'm a [weather event]", "And your best verse sounds like [a sound]"],
+  ["I spit fire, you spit [liquid]", "I'm a [mythical creature], you're a [bug]", "When I hit the stage, the crowd yells [exclamation]", "When you hit the stage, they go [verb]"],
+  ["Check my resume: I can [impressive skill]", "I once beat [famous person] at [sport]", "I'm certified [adjective] by the [organization]", "You're certified [rhymes with 'sport']"],
+  ["Your style is so old it was found in [an ancient place]", "Your outfit looks like a [color] [vegetable]", "I'm stacking up [plural noun] like I'm saving for a yacht", "You're stacking up [plural noun] in a [rhymes with 'yacht']"],
+  ["I came here to rap and to chew on [a food]", "And I'm all out of [the same food]", "Step aside, [insult], before you get hurt", "I'm the [animal] of rap and you're [rhymes with 'hurt']"],
+  ["Beep boop, I'm the robot, I'm reading your lines", "This rapper right here is the [noun] of all time", "They rhyme [word] with [word that rhymes with it]", "And they practice every night in a [place]"],
+  ["Yo, I'm the reason the [plural noun] can't sleep", "My rhymes are so deep they live under the [noun]", "You're about as scary as a [cute animal]", "You're the human version of a [something boring]"],
+  ["I've been on the grind since I was [age]", "Working at the [business] for [silly amount of money]", "Now I'm on the mic and I'm [verb ending in -ing] on you", "Like a [animal] on a [rhymes with 'you']"],
+  ["Hold up, wait, I gotta tell you something", "Your verses are as fresh as [old food]", "I'm the captain of the [vehicle], the king of the [place]", "And you got [number] [plural noun] all over your face"],
+  ["I'm electric like a [appliance] in the rain", "You rap like you got a [object] for a brain", "Your crew is made of [plural noun] and [plural noun]", "And they all flew home on a [rhymes with 'rain']"],
+  ["I'm a heavyweight champion, I'm [adjective] and proud", "When I walk down the street, I hear [sound] from the crowd", "Your rhymes taste like [flavor] that's been left in the sun", "I'm [verb ending in -ing] you so hard you're gonna [verb] and run"],
+  ["This is my house, this is my [room in a house]", "I'm the cat around here, you're a [small animal]", "I drink [drink] out of a [container]", "You drink [gross drink] out of a [rhymes with 'container']"],
+  ["Mic check, one two, is this thing on?", "I've been battling since the age of the [dinosaur]", "My skills are so sharp they could cut through [material]", "Your skills are so dull you put [famous person] to sleep"],
+  ["Every time I rap, a [animal] gets its wings", "I got a [precious material] [object] and [number] rings", "You think you're a star but you're more like a [noun]", "Keep talking and I'll [verb] you out of this town"],
+  ["Who invited this [insult] to the show?", "You got the rhythm of a [object] stuck in [substance]", "I'm the best thing since [invention]", "Now everybody say [catchphrase]"],
+  ["Roses are red, my rhymes are [color]", "I'm cooler than a [cold thing] in [month]", "You've got [number] fans and they're all [plural noun]", "I'm like [famous person], but [comparative adjective]"],
+  ["My grandma raps better than you, and she's [age]", "She learned it all from a [animal] in a cage", "Your verse came out like [a natural disaster]", "Mine came out like a [rhymes with 'disaster']"],
+  ["The robot's got the beat and the beat's got me", "I'm sweeter than [dessert] and as wild as the [noun]", "You can't find a rhyme for [word]", "That's why your nickname is [silly nickname]"],
+  ["I'm like a [superhero] with a [household object]", "Saving the world from your [adjective] raps", "Your verse is a crime against [group of people]", "Lock it up with [noun] and throw away the [rhymes with 'raps']"],
+  ["They told me to chill, I said [exclamation]", "I'm not here to play, I'm here to [verb]", "Your flow is so weak it got beat by a [baby animal]", "Go back to [place] and [verb] with the [plural noun]"],
+  ["Ten out of ten dentists say I'm [adjective]", "Nine out of ten [job, plural] say you're [adjective]", "I'm the one percent and you're the [number] percent", "You owe me [silly amount of money] for the [rhymes with 'percent']"],
+  ["Here comes the robot with a brand new track", "I eat [plural noun] like a midnight snack", "You talk like a [object] and you walk like a [animal]", "I'll [verb] you so hard that you're never coming [rhymes with 'track']"],
+  ["Brr, it's cold, I'm the [season] of the game", "You're the [season] of the game, and that's [adjective]", "I've got a PhD in [subject]", "You flunked [subject] at [place]"],
+  ["When I go to the store, I buy [plural noun] in bulk", "I'm strong like a [animal], I'm big like [something huge]", "You're scared of [something harmless]", "And you still sleep with a [rhymes with 'bulk']"],
+  ["One small step for man, one giant step for [noun]", "I rap so good they put me on a [object]", "You rap so bad they put you in [place]", "With a [animal] and a [rhymes with 'place']"],
+  ["Let me break it down like a [machine]", "You're as fresh as a [noun] that's been in the [place]", "I'm number one, you're number [big number]", "I'm a [noun] supreme, you're a [noun] [rhymes with 'supreme']"],
+];
+const FALLBACK = ["beep boop", "error 404", "static", "a toaster", "loading", "nothing", "a blank stare", "null"];
+const WRITE_MS = 120000, VOTE_MS = 25000, RESULT_MS = 9000, ROUND_MS = 12000, LEAD_MS = 2000, STEP = 300; // STEP: one beat-eighth at 100 BPM
+const VOTE_PTS = 100, WIN_BONUS = 100;
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const blankRe = /\[([^\]]+)\]/g;
+const blanks = v => VERSES[v].join("\n").match(blankRe).map(h => h.slice(1, -1));
+
+// Turn a verse + fills into lines of tokens: { t, fill, tail }.
+function verseTokens(v, fills) {
+  let k = 0;
+  return VERSES[v].map(line => {
+    const toks = [];
+    line.split(/(\[[^\]]+\])/).forEach(part => {
+      if (/^\[[^\]]+\]$/.test(part)) { toks.push({ t: (fills && fills[k]) || "…", fill: true, tail: "" }); k++; return; }
+      part.split(/\s+/).filter(Boolean).forEach(w => {
+        if (/^[,.!?;:'’]/.test(w) && toks.length && !/^\s/.test(part)) toks[toks.length - 1].tail += w;
+        else toks.push({ t: w, fill: false, tail: "" });
+      });
+    });
+    return toks;
+  });
+}
+// Deterministic timeline so every screen shows the same word at the same moment.
+function plan(b) {
+  let step = 0; const segs = [];
+  for (const who of ["a", "b"]) {
+    segs.push({ kind: "intro", who, start: step * STEP, end: (step + 6) * STEP }); step += 6;
+    verseTokens(b.verse, b.fills[b[who]]).forEach((toks, li) => {
+      const start = step;
+      const words = toks.map(tk => { const at = step * STEP; step += tk.fill ? Math.min(4, Math.max(1, tk.t.split(/\s+/).length)) : 1; return { ...tk, at }; });
+      segs.push({ kind: "line", who, li, start: start * STEP, end: step * STEP, words });
+      step += 2;
+    });
+    step += 2;
+  }
+  return { segs, total: step * STEP };
+}
+
+// ---------- game rules (pure; the host applies them) ----------
+function syncRoster(s, players) {
+  for (const [id, p] of Object.entries(players)) {
+    if (!s.roster[id]) s.roster[id] = { name: p.name, score: 0, sat: 0 };
+    else s.roster[id].name = p.name;
+  }
+}
+function newRound(s, players, now) {
+  syncRoster(s, players);
+  let ids = shuffle(Object.keys(players));
+  if (ids.length < 3) { s.phase = "final"; s.deadline = null; s.ended = "players"; return s; }
+  s.sitOut = null;
+  if (ids.length % 2) {
+    const min = Math.min(...ids.map(id => s.roster[id].sat));
+    s.sitOut = ids.find(id => s.roster[id].sat === min);
+    s.roster[s.sitOut].sat++;
+    ids = ids.filter(id => id !== s.sitOut);
+  }
+  let pool = shuffle(VERSES.map((_, i) => i).filter(i => !s.used.includes(i)));
+  if (pool.length < ids.length / 2) { s.used = []; pool = shuffle(VERSES.map((_, i) => i)); }
+  s.battles = [];
+  for (let i = 0; i < ids.length; i += 2) {
+    const verse = pool.pop(); s.used.push(verse);
+    s.battles.push({ a: ids[i], b: ids[i + 1], verse, fills: {}, votes: {}, res: null });
+  }
+  s.round++; s.phase = "write"; s.cur = 0; s.deadline = now + WRITE_MS; s.performAt = null; s.voteAt = null;
+  return s;
+}
+function newGame(prev, players, rounds, now) {
+  if (Object.keys(players).length < 3) return null;
+  const s = { gameNo: ((prev && prev.gameNo) || 0) + 1, rounds, round: 0, roster: {}, used: [], battles: [], cur: 0 };
+  return newRound(s, players, now);
+}
+const allWritten = (s, players) => s.battles.every(b => [b.a, b.b].every(id => b.fills[id] || !players[id]));
+function startPerform(s, i, now) {
+  if (i === 0) s.battles.forEach(b => [b.a, b.b].forEach(id => {
+    if (!b.fills[id]) b.fills[id] = blanks(b.verse).map(() => FALLBACK[Math.floor(Math.random() * FALLBACK.length)]);
+  }));
+  const b = s.battles[i];
+  s.cur = i; s.phase = "perform"; s.performAt = now + LEAD_MS;
+  s.voteAt = s.performAt + plan(b).total; s.deadline = s.voteAt + VOTE_MS;
+  return s;
+}
+const voters = (s, players) => { const b = s.battles[s.cur]; return Object.keys(players).filter(id => id !== b.a && id !== b.b); };
+const allVoted = (s, players, now) => now >= s.voteAt && voters(s, players).every(id => s.battles[s.cur].votes[id]);
+function finishBattle(s, now) {
+  const b = s.battles[s.cur];
+  const va = Object.values(b.votes).filter(v => v === "a").length, vb = Object.values(b.votes).filter(v => v === "b").length;
+  const win = va > vb ? "a" : vb > va ? "b" : null;
+  const pts = { a: va * VOTE_PTS + (win === "a" ? WIN_BONUS : 0), b: vb * VOTE_PTS + (win === "b" ? WIN_BONUS : 0) };
+  b.res = { va, vb, win, pts };
+  for (const k of ["a", "b"]) if (s.roster[b[k]]) s.roster[b[k]].score += pts[k];
+  s.phase = "result"; s.deadline = now + RESULT_MS;
+  return s;
+}
+function afterResult(s, now) {
+  if (s.cur + 1 < s.battles.length) return startPerform(s, s.cur + 1, now);
+  if (s.round >= s.rounds) { s.phase = "final"; s.deadline = null; } else { s.phase = "round"; s.deadline = now + ROUND_MS; }
+  return s;
+}
+const stepKey = s => `${s.gameNo}-${s.round}-${s.cur}-${s.phase}`;
+function tickDue(s, players, now) {
+  if (!s) return false;
+  if (s.phase === "write") return now >= s.deadline || allWritten(s, players);
+  if (s.phase === "perform") return now >= s.deadline || allVoted(s, players, now);
+  if (s.phase === "result" || s.phase === "round") return now >= s.deadline;
+  return false;
+}
+function advance(s, players, now) {
+  if (s.phase === "write") return startPerform(s, 0, now);
+  if (s.phase === "perform") return finishBattle(s, now);
+  if (s.phase === "result") return afterResult(s, now);
+  if (s.phase === "round") return newRound(s, players, now);
+  return null;
+}
+function cleanFill(v) { return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 30); }
+// a.pid is set by the host from the connection, never trusted from the message.
+function applyAction(cur, a, ctx) {
+  if (!a || typeof a !== "object") return null;
+  const { players, now } = ctx;
+  if (a.kind === "start") {
+    if (cur && cur.phase !== "final") return null;
+    const r = Number(a.rounds); return newGame(cur, players, [1, 2, 3, 4, 5].includes(r) ? r : 3, now);
+  }
+  if (!cur || cur.gameNo !== a.gameNo) return null;
+  if (a.kind === "submit") {
+    if (cur.phase !== "write") return null;
+    const b = cur.battles.find(b => b.a === a.pid || b.b === a.pid);
+    if (!b || !Array.isArray(a.fills)) return null;
+    const need = blanks(b.verse).length, fills = a.fills.slice(0, need).map(cleanFill);
+    if (fills.length !== need || fills.some(f => !f)) return null;
+    b.fills[a.pid] = fills;
+    if (allWritten(cur, players)) startPerform(cur, 0, now);
+    return cur;
+  }
+  if (a.kind === "vote") {
+    if (cur.phase !== "perform" || a.key !== stepKey(cur) || now < cur.voteAt - 1500) return null;
+    const b = cur.battles[cur.cur];
+    if (!players[a.pid] || a.pid === b.a || a.pid === b.b || (a.pick !== "a" && a.pick !== "b")) return null;
+    b.votes[a.pid] = a.pick;
+    if (allVoted(cur, players, now)) finishBattle(cur, now);
+    return cur;
+  }
+  if (a.kind === "tick") return a.key === stepKey(cur) && tickDue(cur, players, now) ? advance(cur, players, now) : null;
+  if (a.kind === "next") return a.key === stepKey(cur) && (cur.phase === "result" || cur.phase === "round") ? advance(cur, players, now) : null;
+  if (a.kind === "end") { if (cur.phase === "final") return null; cur.phase = "final"; cur.deadline = null; cur.ended = "early"; return cur; }
+  return null;
+}
+
+// ---------- session ----------
+let mode = "connecting"; // connecting | online | offline
+let state = null, players = {}, me = { id: null }, mySeat = null, clockOffset = 0;
+let peer = null, hostConn = null, isHost = false, retryTimer = null, beatTimer = null, loadTimer = null, tickTimer = null, lastHeard = 0;
+const hostConns = new Map();
+let roundsPick = Number(store.get("rb-rounds")) || 3;
+let sound = store.get("rb-sound") !== "off";
+const now = () => Date.now() + clockOffset;
+
+function cleanCode(v) { return (v || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 20); }
+function currentCode() { const h = location.hash.replace(/^#/, ""); return h.startsWith("room-") ? cleanCode(h.slice(5)) || "lobby" : "lobby"; }
+let code = currentCode();
+$("tableInput").value = code;
+$("nameInput").value = store.get("rb-name") || "";
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600); }
+function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.hidden = !msg; }
+function myName() { return ($("nameInput").value.trim() || "MC Anonymous").slice(0, 20); }
+const nameOf = id => (state && state.roster[id] && state.roster[id].name) || (players[id] && players[id].name) || "Someone";
+
+function dispatch(a) {
+  if (mode !== "online") { toast("Not connected yet."); return; }
+  if (isHost) hostApply({ ...a, pid: me.id });
+  else if (hostConn && hostConn.open) hostConn.send({ type: "action", a });
+  else toast("Not connected to the host yet.");
+}
+function setSeat(join) {
+  const name = myName(); store.set("rb-name", name);
+  mySeat = join ? { name, at: (mySeat && mySeat.at) || Date.now() } : null;
+  if (isHost) { if (mySeat) players[me.id] = mySeat; else delete players[me.id]; hostBroadcast(); render(); }
+  else if (hostConn && hostConn.open) hostConn.send({ type: "seat", seat: mySeat });
+}
+
+// ---------- audio: a boom-bap loop and the robot's voice ----------
+let actx = null, noiseBuf = null, lastStep = -1;
+function audio() {
+  if (!sound) return null;
+  try {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = actx.createBuffer(1, actx.sampleRate * .5, actx.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  } catch { return null; }
+}
+document.addEventListener("pointerdown", () => audio(), { once: false, passive: true });
+function hit(kind, t) {
+  const ac = actx, out = ac.createGain(); out.connect(ac.destination);
+  if (kind === "kick") {
+    const o = ac.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .25);
+    out.gain.setValueAtTime(.55, t); out.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(out); o.start(t); o.stop(t + .4);
+  } else {
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = noiseBuf;
+    f.type = "highpass"; f.frequency.value = kind === "snare" ? 1200 : 7000;
+    const len = kind === "snare" ? .16 : .04;
+    out.gain.setValueAtTime(kind === "snare" ? .28 : .07, t); out.gain.exponentialRampToValueAtTime(.001, t + len);
+    n.connect(f); f.connect(out); n.start(t); n.stop(t + len + .02);
+  }
+}
+// 16-step pattern in eighths over 2 bars: kick on 1, the "and" of 2, 3; snare on 2 and 4.
+const KICK = new Set([0, 3, 4, 8, 11, 13]), SNARE = new Set([2, 6, 10, 14]);
+function scheduleBeat(rel, end) {
+  const ac = actx; if (!ac || ac.state !== "running") return;
+  const first = Math.max(lastStep + 1, Math.ceil(rel / STEP));
+  for (let st = first; st * STEP < Math.min(end, rel + 250); st++) {
+    const t = ac.currentTime + Math.max(0, (st * STEP - rel) / 1000), p = st % 16;
+    hit("hat", t); if (KICK.has(p)) hit("kick", t); if (SNARE.has(p)) hit("snare", t);
+    lastStep = st;
+  }
+}
+let voice = null;
+function pickVoice() {
+  try { const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); voice = vs.find(v => /google us|samantha|daniel|alex|fred/i.test(v.name)) || vs[0] || null; } catch {}
+}
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch {}
+function say(text, rate = 1.2) {
+  if (!sound || !("speechSynthesis" in window)) return;
+  try { const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.pitch = .35; u.rate = rate; u.volume = 1; speechSynthesis.speak(u); } catch {}
+}
+function hush() { try { speechSynthesis.cancel(); } catch {} }
+
+// ---------- rendering ----------
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function btn(text, cls, fn) { const b = el("button", "btn " + (cls || ""), text); b.type = "button"; b.onclick = fn; return b; }
+const ord = n => ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"][n] || String(n);
+let view = { key: null, plan: null, spoken: new Set() };
+
+function myBattle(s) { return s && s.battles.find(b => b.a === me.id || b.b === me.id); }
+function timerEl() { const t = el("span", "timer"); t.dataset.deadline = "1"; return t; }
+
+function stageShell(eyebrow, matchupNode, withTimer) {
+  const st = el("section", "stage");
+  const h = el("div", "stagehead");
+  const left = el("div"); left.append(el("div", "eyebrow", eyebrow)); if (matchupNode) left.append(matchupNode);
+  h.append(left); if (withTimer) h.append(timerEl());
+  st.append(h); return st;
+}
+function matchup(b) {
+  const m = el("div", "matchup");
+  m.append(el("span", "ca", nameOf(b.a)), el("span", "vs", "VS"), el("span", "cb", nameOf(b.b)));
+  return m;
+}
+function robot() {
+  const b = el("div", "bot idle"); b.id = "bot";
+  const head = el("div", "head"), eyes = el("div", "eyes"), mouth = el("div", "mouth"), chest = el("div", "chest");
+  eyes.append(el("i"), el("i")); for (let i = 0; i < 7; i++) mouth.append(el("i")); for (let i = 0; i < 4; i++) chest.append(el("b"));
+  head.append(eyes, mouth); b.append(el("div", "ant"), head, el("div", "neck"), chest);
+  return b;
+}
+// A verse as plain text, with the filled words highlighted.
+function versePara(b, who) {
+  const wrap = el("div");
+  verseTokens(b.verse, b.fills[b[who]]).forEach(toks => {
+    const p = el("p");
+    toks.forEach((tk, i) => { if (i) p.append(" "); p.append(tk.fill ? el("span", "fillw", tk.t) : tk.t, tk.tail); });
+    wrap.append(p);
+  });
+  return wrap;
+}
+
+function render() {
+  renderRail();
+  renderMain();
+  frame();
+}
+
+function renderRail() {
+  const s = state, seated = !!players[me.id];
+  $("joinBtn").textContent = seated ? "Leave the game" : "Join the game";
+  $("joinBtn").disabled = mode !== "online";
+  $("youNote").textContent = mode !== "online" ? "" : !seated ? "You're watching. Join to rap and vote."
+    : s && s.phase !== "final" && !s.roster[me.id] ? "You'll be paired up next round. You can vote now."
+    : s && s.phase !== "final" && s.sitOut === me.id ? "You're sitting out this round. You'll judge every battle." : "You're in.";
+  const ul = $("plist"); ul.replaceChildren();
+  const inGame = s && s.round > 0;
+  $("playersHead").textContent = inGame ? "Scores" : "Players";
+  let rows = inGame
+    ? Object.entries(s.roster).map(([id, r]) => ({ id, name: r.name, score: r.score, here: !!players[id] }))
+    : Object.entries(players).map(([id, p]) => ({ id, name: p.name, at: p.at || 0, here: true }));
+  Object.entries(players).forEach(([id, p]) => { if (!rows.some(r => r.id === id)) rows.push({ id, name: p.name, score: 0, here: true }); });
+  rows.sort((x, y) => inGame ? (y.score - x.score) : (x.at - y.at));
+  if (!rows.length) ul.append(el("li", "note", "Nobody has joined yet."));
+  rows.forEach(r => {
+    const li = el("li"), nm = el("span", "nm" + (r.id === me.id ? " you" : "") + (r.here ? "" : " away"), r.name + (r.id === me.id ? " (you)" : "") + (r.here ? "" : " (left)"));
+    li.append(nm); if (inGame) li.append(el("span", "sc", String(r.score)));
+    ul.append(li);
+  });
+  $("endBtn").hidden = !(s && s.phase !== "final" && players[me.id]);
+  $("soundBtn").textContent = `Sound: ${sound ? "on" : "off"}`;
+}
+
+function mainKey() {
+  const s = state;
+  if (mode !== "online" || !s) return "lobby";
+  const base = `${s.gameNo}-${s.round}-${s.cur}-${s.phase}`;
+  if (s.phase === "write") { const b = myBattle(s); return `${base}-${b && b.fills[me.id] ? "sent" : b ? "pen" : "x"}`; }
+  return base;
+}
+
+function renderMain() {
+  const s = state, main = $("main"), key = mainKey();
+  // Write and perform views hold inputs or an animation, so only rebuild them when the step changes.
+  if (key === view.key && s && (s.phase === "write" || s.phase === "perform")) { updateMain(); return; }
+  if (key !== view.key) { hush(); lastStep = -1; view.spoken = new Set(); view.plan = null; }
+  view.key = key;
+  main.replaceChildren();
+  if (mode !== "online") { const st = stageShell("Rhyme Bot", null); const mc = el("div", "mc"); mc.append(robot(), el("p", "status", mode === "connecting" ? "Connecting to the room…" : "Online play needs a network connection that allows WebRTC.")); st.append(mc); main.append(st); return; }
+  if (!s || s.phase === "final") return main.append(s ? finalView(s) : lobbyView());
+  if (s.phase === "write") return main.append(writeView(s));
+  if (s.phase === "perform") { main.append(performView(s)); updateMain(); return; }
+  if (s.phase === "result") return main.append(resultView(s));
+  if (s.phase === "round") return main.append(roundView(s));
+}
+
+function lobbyControls() {
+  const n = Object.keys(players).length;
+  const row = el("div", "row");
+  const sel = el("select"); sel.setAttribute("aria-label", "Rounds");
+  [1, 2, 3, 4, 5].forEach(r => { const o = el("option", "", `${r} round${r > 1 ? "s" : ""}`); o.value = r; if (r === roundsPick) o.selected = true; sel.append(o); });
+  sel.onchange = () => { roundsPick = Number(sel.value); store.set("rb-rounds", roundsPick); };
+  const go = btn(n < 3 ? `Need ${3 - n} more player${3 - n > 1 ? "s" : ""}` : "Start the battle", "primary big", () => { audio(); dispatch({ kind: "start", rounds: roundsPick }); });
+  go.disabled = n < 3 || !players[me.id];
+  row.append(sel, go);
+  return row;
+}
+function lobbyView() {
+  const st = stageShell("Lobby", null);
+  const mc = el("div", "mc"), right = el("div", "verse");
+  right.append(el("p", "big-title", "Who's got bars?"));
+  const n = Object.keys(players).length;
+  right.append(el("p", "status", n ? `${n} player${n > 1 ? "s" : ""} in the room. ${n % 2 && n >= 3 ? "Odd number: one person sits out each round and judges." : ""}` : "Pick a stage name on the right and join. Send the invite link to your friends."));
+  const chips = el("div", "chips"); Object.values(players).forEach(p => chips.append(el("span", "chip done", p.name))); right.append(chips);
+  if (players[me.id]) right.append(lobbyControls()); else right.append(btn("Join the game", "primary big", () => { audio(); setSeat(true); }));
+  mc.append(robot(), right); st.append(mc);
+  return st;
+}
+
+function writeView(s) {
+  const b = myBattle(s);
+  const st = stageShell(`Round ${s.round} of ${s.rounds} · Writing`, b ? matchup(b) : null, true);
+  if (b && !b.fills[me.id]) {
+    const opp = b.a === me.id ? b.b : b.a;
+    st.append(el("p", "status", `You're battling ${nameOf(opp)}. You both get this verse. Fill the blanks, and try to land the rhymes.`));
+    const f = el("form", "write"), inputs = [];
+    let k = 0;
+    VERSES[b.verse].forEach(line => {
+      const p = el("p", "wline");
+      line.split(/(\[[^\]]+\])/).forEach(part => {
+        if (/^\[[^\]]+\]$/.test(part)) {
+          const inp = el("input"); inp.type = "text"; inp.maxLength = 30; inp.placeholder = part.slice(1, -1); inp.autocomplete = "off";
+          inp.setAttribute("aria-label", `Blank ${k + 1}: ${part.slice(1, -1)}`);
+          const saved = store.get(`rb-draft-${s.gameNo}-${s.round}-${k}`); if (saved) inp.value = saved;
+          const kk = k; inp.oninput = () => store.set(`rb-draft-${s.gameNo}-${s.round}-${kk}`, inp.value);
+          inputs.push(inp); p.append(inp); k++;
+        } else if (part) p.append(part);
+      });
+      f.append(p);
+    });
+    const sub = el("button", "btn primary big", "Lock it in"); sub.type = "submit";
+    f.append(sub);
+    f.onsubmit = ev => {
+      ev.preventDefault();
+      const fills = inputs.map(i => cleanFill(i.value));
+      const empty = fills.findIndex(x => !x);
+      if (empty >= 0) { toast("Fill every blank first."); inputs[empty].focus(); return; }
+      audio(); dispatch({ kind: "submit", gameNo: s.gameNo, fills });
+    };
+    st.append(f);
+    setTimeout(() => { const first = inputs.find(i => !i.value); if (first && !document.activeElement.closest("input,select")) first.focus({ preventScroll: true }); }, 0);
+  } else {
+    const mc = el("div", "mc"), right = el("div", "verse");
+    right.append(el("p", "big-title", b ? "Locked in." : s.sitOut === me.id ? "You're judging this round." : "The rappers are writing."));
+    right.append(el("p", "status", b ? "Waiting for everyone else to finish their verses." : "Sit tight. When the clock runs out or everyone's done, the robot takes the stage."));
+    right.append(el("div", "chips")); right.lastChild.id = "writeChips";
+    mc.append(robot(), right); st.append(mc);
+  }
+  return st;
+}
+
+function performView(s) {
+  const b = s.battles[s.cur];
+  view.plan = plan(b);
+  const st = stageShell(`Round ${s.round} of ${s.rounds} · Battle ${s.cur + 1} of ${s.battles.length}`, matchup(b), false);
+  const tm = timerEl(); tm.id = "voteTimer"; tm.hidden = true; st.firstChild.append(tm);
+  const mc = el("div", "mc"), lyr = el("div", "lyrics"); lyr.id = "lyrics";
+  for (const who of ["a", "b"]) {
+    const box = el("div", "verse"); box.dataset.who = who; box.hidden = true;
+    box.style.setProperty("--who", `var(--${who})`);
+    box.append(el("div", "who c" + who, nameOf(b[who])));
+    view.plan.segs.filter(g => g.kind === "line" && g.who === who).forEach(g => {
+      const p = el("p", "line");
+      g.words.forEach((w, i) => { if (i) p.append(" "); const sp = el("span", "w" + (w.fill ? " fill" : ""), w.t + w.tail); sp.dataset.at = w.at; p.append(sp); });
+      box.append(p);
+    });
+    lyr.append(box);
+  }
+  const pre = el("div", "verse"); pre.id = "preroll"; pre.append(el("p", "big-title", "Get ready…")); lyr.append(pre);
+  mc.append(robot(), lyr); st.append(mc);
+  const va = el("div"); va.id = "voteArea"; st.append(va);
+  return st;
+}
+
+function updateMain() {
+  const s = state; if (!s) return;
+  if (s.phase === "write") {
+    const host = $("writeChips"); if (!host) return;
+    host.replaceChildren();
+    s.battles.forEach(b => [b.a, b.b].forEach(id => host.append(el("span", "chip" + (b.fills[id] ? " done" : ""), (b.fills[id] ? "✓ " : "✎ ") + nameOf(id)))));
+  }
+  if (s.phase === "perform") renderVoteArea(s);
+}
+
+function renderVoteArea(s) {
+  const area = $("voteArea"); if (!area) return;
+  const b = s.battles[s.cur], open = now() >= s.voteAt;
+  area.dataset.open = open ? "1" : "";
+  area.replaceChildren();
+  if (!open) return;
+  $("voteTimer").hidden = false;
+  const iBattle = me.id === b.a || me.id === b.b, canVote = !!players[me.id] && !iBattle, mine = b.votes[me.id];
+  const elig = voters(s, players), cast = elig.filter(id => b.votes[id]).length;
+  area.append(el("p", "status", iBattle ? `The crowd is voting on your battle. ${cast} of ${elig.length} votes in.`
+    : !players[me.id] ? `Join the game to vote. ${cast} of ${elig.length} votes in.`
+    : mine ? `You voted for ${nameOf(b[mine])}. ${cast} of ${elig.length} votes in.` : "Who won? Tap your pick."));
+  const g = el("div", "panelgrid");
+  for (const who of ["a", "b"]) {
+    const c = el("div", "vcard k" + who);
+    if (mine === who) c.classList.add("win");
+    c.append(el("h3", "", nameOf(b[who])), versePara(b, who));
+    if (canVote) {
+      const v = btn(mine === who ? "Your pick" : `Vote ${nameOf(b[who])}`, "", () => dispatch({ kind: "vote", gameNo: s.gameNo, key: stepKey(s), pick: who }));
+      v.disabled = mine === who; c.append(v);
+    }
+    g.append(c);
+  }
+  area.append(g);
+}
+
+function resultView(s) {
+  const b = s.battles[s.cur], r = b.res;
+  const st = stageShell(`Round ${s.round} of ${s.rounds} · Battle ${s.cur + 1} of ${s.battles.length} · Results`, matchup(b), true);
+  st.append(el("p", "big-title", r.win ? `${nameOf(b[r.win])} takes it!` : r.va + r.vb ? "It's a tie!" : "No votes. Nobody scores."));
+  const g = el("div", "panelgrid");
+  for (const who of ["a", "b"]) {
+    const c = el("div", "vcard k" + who + (r.win === who ? " win" : ""));
+    const h = el("h3", "", nameOf(b[who])); if (r.win === who) h.append(el("span", "badge", (who === "a" ? r.vb : r.va) === 0 && (r.va + r.vb) > 1 ? "Knockout" : "Winner"));
+    const votes = who === "a" ? r.va : r.vb;
+    c.append(h, el("div", "pts", `+${r.pts[who]}`), el("p", "status", `${votes} vote${votes === 1 ? "" : "s"}`), versePara(b, who));
+    g.append(c);
+  }
+  st.append(g);
+  st.append(btn(s.cur + 1 < s.battles.length ? "Next battle" : "See the scores", "primary", () => dispatch({ kind: "next", gameNo: s.gameNo, key: stepKey(s) })));
+  return st;
+}
+
+function leaderboard(s) {
+  const list = el("div", "board");
+  Object.entries(s.roster).sort((x, y) => y[1].score - x[1].score).forEach(([id, r], i, arr) => {
+    const rank = arr.findIndex(e => e[1].score === r.score) + 1;
+    const row = el("div", "brow" + (rank === 1 && r.score > 0 ? " first" : ""));
+    row.append(el("span", "rk", String(rank)), el("span", "nm", r.name + (id === me.id ? " (you)" : "")), el("span", "sc", String(r.score)));
+    list.append(row);
+  });
+  return list;
+}
+function roundView(s) {
+  const st = stageShell(`End of round ${s.round} of ${s.rounds}`, null, true);
+  st.append(el("p", "big-title", "Scoreboard"), leaderboard(s));
+  st.append(btn("Start next round", "primary", () => dispatch({ kind: "next", gameNo: s.gameNo, key: stepKey(s) })));
+  return st;
+}
+function finalView(s) {
+  const st = stageShell("Game over", null);
+  const top = Object.values(s.roster).sort((x, y) => y.score - x.score);
+  const best = top.length ? top[0].score : 0, champs = top.filter(r => r.score === best && best > 0);
+  const mc = el("div", "mc"), right = el("div", "verse");
+  right.append(el("p", "big-title", champs.length === 1 ? `${champs[0].name} is the champion!` : champs.length ? `Shared crown: ${champs.map(c => c.name).join(" & ")}` : "Game over"));
+  if (s.ended === "players") right.append(el("p", "status", "Fewer than 3 players left, so the game ended."));
+  mc.append(robot(), right); st.append(mc, leaderboard(s));
+  if (players[me.id]) st.append(lobbyControls());
+  else st.append(btn("Join the next game", "primary", () => setSeat(true)));
+  if (!view.spoken.has("champ") && champs.length === 1) { view.spoken.add("champ"); say(`${champs[0].name} is the champion`, 1); }
+  return st;
+}
+
+// ---------- the show: runs every 100ms ----------
+function frame() {
+  const s = state, t = now();
+  document.querySelectorAll("[data-deadline]").forEach(e => {
+    const left = s && s.deadline ? Math.max(0, Math.ceil((s.deadline - t) / 1000)) : null;
+    e.textContent = left == null ? "" : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    e.classList.toggle("low", left != null && left <= 10);
+  });
+  if (!s || s.phase !== "perform" || !view.plan) return;
+  const rel = t - s.performAt, P = view.plan, bot = $("bot");
+  if (!bot) return;
+  const seg = P.segs.find(g => rel >= g.start && rel < g.end + (g.kind === "line" ? 2 * STEP : 0));
+  const who = seg ? seg.who : rel >= P.total ? null : rel < 0 ? null : P.segs.filter(g => g.start <= rel).pop().who;
+  $("preroll").hidden = rel >= 0;
+  document.querySelectorAll("#lyrics .verse[data-who]").forEach(v => v.hidden = rel < 0 || (who ? v.dataset.who !== who : v.dataset.who !== "b"));
+  bot.style.setProperty("--glow", who ? `var(--${who})` : "var(--hi)");
+  bot.className = "bot " + (seg && seg.kind === "line" && rel < seg.end ? "talk" : "idle");
+  document.querySelectorAll("#lyrics .w").forEach(w => {
+    const at = Number(w.dataset.at), on = rel >= at;
+    if (on && !w.classList.contains("on")) { w.classList.add("on"); if (rel - at < 400) w.classList.add("now"); }
+    else if (!on) w.classList.remove("on", "now");
+  });
+  // Voice and beat only for what's happening now, so a late joiner doesn't hear a pile-up.
+  if (sound && rel > -1500 && rel < P.total) {
+    const ac = audio(); if (ac && rel >= 0) scheduleBeat(rel, P.total);
+    if (!view.spoken.has("open") && rel < 0) { view.spoken.add("open"); say(`Battle ${ord(s.cur + 1)}. ${nameOf(s.battles[s.cur].a)} versus ${nameOf(s.battles[s.cur].b)}.`, 1.1); }
+    P.segs.forEach((g, i) => {
+      if (view.spoken.has(i) || rel < g.start || rel - g.start > 700) return;
+      view.spoken.add(i);
+      if (g.kind === "line") say(g.words.map(w => w.t + w.tail).join(" "), 1.25);
+      else if (g.who === "b") say(`${nameOf(s.battles[s.cur].b)}, respond!`, 1.2);
+    });
+  }
+  const area = $("voteArea");
+  if (area && !area.dataset.open && t >= s.voteAt) renderVoteArea(s);
+}
+setInterval(frame, 100);
+
+// ---------- controls ----------
+$("joinBtn").onclick = () => { audio(); setSeat(!players[me.id]); };
+$("soundBtn").onclick = () => { sound = !sound; store.set("rb-sound", sound ? "on" : "off"); if (!sound) hush(); else audio(); renderRail(); };
+$("inviteBtn").onclick = () => {
+  const url = location.href, done = () => toast("Invite link copied. Send it to your friends.");
+  try { navigator.clipboard.writeText(url).then(done, () => toast(url)); } catch { toast(url); }
+};
+let endArmed = null;
+$("endBtn").onclick = () => {
+  if (!endArmed) { $("endBtn").textContent = "End for everyone? Click again"; endArmed = setTimeout(() => { endArmed = null; $("endBtn").textContent = "End this game"; }, 3500); return; }
+  clearTimeout(endArmed); endArmed = null; $("endBtn").textContent = "End this game";
+  dispatch({ kind: "end", gameNo: state && state.gameNo });
+};
+let nameTimer = null;
+$("nameInput").addEventListener("input", () => {
+  store.set("rb-name", myName());
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => { if (players[me.id] && players[me.id].name !== myName()) setSeat(true); }, 700);
+});
+$("tableForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const c = cleanCode($("tableInput").value) || "lobby";
+  location.hash = "room-" + c;
+  if (c !== code) openRoom(c);
+});
+window.addEventListener("hashchange", () => { const c = currentCode(); if (c !== code) openRoom(c); });
+
+// ---------- peer-to-peer ----------
+// The first browser in a room claims its peer id and hosts; everyone else connects to it.
+// If the host leaves, the others race to claim the id and the winner carries on from its last copy of the game.
+const PEER_PREFIX = "rhymebot-v1-";
+function cleanId(v) { return String(v || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40); }
+function cleanSeat(s) { return s && typeof s === "object" ? { name: String(s.name || "MC Anonymous").slice(0, 20), at: Number(s.at) || Date.now() } : null; }
+
+function openRoom(c) {
+  code = c; $("tableInput").value = c;
+  state = null; players = {}; view.key = null;
+  peerOpen(c);
+}
+function peerTeardown() {
+  clearTimeout(retryTimer); clearTimeout(loadTimer); clearInterval(beatTimer); clearInterval(tickTimer);
+  hostConns.forEach(e => { try { e.conn.close(); } catch {} }); hostConns.clear();
+  if (hostConn) { try { hostConn.close(); } catch {} hostConn = null; }
+  if (peer) { const p = peer; peer = null; try { p.destroy(); } catch {} }
+  isHost = false; clockOffset = 0;
+}
+function peerOpen(c) {
+  peerTeardown();
+  mode = "connecting"; render();
+  loadTimer = setTimeout(() => banner("Still connecting to the room. Check your connection."), 12000);
+  const p = new Peer(PEER_PREFIX + c, { debug: 0 });
+  peer = p;
+  p.on("open", () => { if (peer === p) becomeHost(c); });
+  p.on("connection", conn => { if (peer === p) hostAccept(conn); });
+  p.on("error", err => {
+    if (peer !== p) return;
+    if (err.type === "unavailable-id") { peer = null; try { p.destroy(); } catch {} joinAsClient(c); }
+    else if (err.type === "browser-incompatible") { peerTeardown(); mode = "offline"; render(); }
+    else if (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)) retryLater(c, "Lost the connection to the room. Retrying…");
+  });
+  p.on("disconnected", () => { if (peer === p && isHost) { try { p.reconnect(); } catch {} } });
+}
+function retryLater(c, msg) {
+  peerTeardown(); mode = "connecting"; banner(msg); render();
+  retryTimer = setTimeout(() => { if (code === c) peerOpen(c); }, 600 + Math.random() * 1800);
+}
+function becomeHost(c) {
+  clearTimeout(loadTimer);
+  isHost = true; mode = "online"; clockOffset = 0;
+  if (!state) { try { const saved = JSON.parse(store.get("rb-state-" + c) || "null"); if (saved && saved.roster && Array.isArray(saved.battles)) state = saved; } catch {} }
+  players = {}; if (mySeat) players[me.id] = mySeat;
+  clearInterval(beatTimer);
+  beatTimer = setInterval(() => {
+    const t = Date.now();
+    hostConns.forEach((e, k) => {
+      if (t - e.last > 10000) { hostConns.delete(k); try { e.conn.close(); } catch {} if (e.pid) { delete players[e.pid]; hostBroadcast(); render(); } }
+      else if (e.conn.open) try { e.conn.send({ type: "ping", now: Date.now() }); } catch {}
+    });
+  }, 3000);
+  // The host runs the clock: it moves the game along when a timer runs out or everyone is done.
+  clearInterval(tickTimer);
+  tickTimer = setInterval(() => { if (state && tickDue(state, players, Date.now())) hostApply({ kind: "tick", gameNo: state.gameNo, key: stepKey(state), pid: me.id }); }, 400);
+  banner("You're hosting this room. Keep this tab open while you play; if you leave, another player takes over.");
+  render();
+}
+function hostSnapshot() { return { type: "sync", state, players, now: Date.now() }; }
+function hostBroadcast() {
+  if (state) store.set("rb-state-" + code, JSON.stringify(state));
+  const msg = hostSnapshot();
+  hostConns.forEach(e => { if (e.conn.open) try { e.conn.send(msg); } catch {} });
+}
+function hostApply(a) {
+  const next = applyAction(state ? clone(state) : null, a, { players, now: Date.now() });
+  if (!next) return false;
+  state = next; hostBroadcast(); render(); return true;
+}
+function hostAccept(conn) {
+  const entry = { conn, pid: null, last: Date.now() };
+  conn.on("open", () => { entry.last = Date.now(); hostConns.set(conn.connectionId, entry); conn.send(hostSnapshot()); });
+  conn.on("data", msg => {
+    if (!msg || typeof msg !== "object") return;
+    entry.last = Date.now();
+    if (msg.type === "bye") { try { conn.close(); } catch {} hostConns.delete(conn.connectionId); if (entry.pid) { delete players[entry.pid]; hostBroadcast(); render(); } return; }
+    if (msg.type === "hello" || msg.type === "seat") {
+      if (msg.type === "hello") entry.pid = cleanId(msg.pid) || null;
+      if (!entry.pid) return;
+      const seat = cleanSeat(msg.seat);
+      if (seat) players[entry.pid] = seat; else delete players[entry.pid];
+      hostBroadcast(); render();
+    } else if (msg.type === "action" && entry.pid && msg.a && typeof msg.a === "object") {
+      if (!hostApply({ ...msg.a, pid: entry.pid })) conn.send(hostSnapshot());
+    }
+  });
+  conn.on("close", () => {
+    hostConns.delete(conn.connectionId);
+    if (entry.pid && ![...hostConns.values()].some(e => e.pid === entry.pid)) { delete players[entry.pid]; hostBroadcast(); render(); }
+  });
+}
+function joinAsClient(c) {
+  const p = new Peer({ debug: 0 });
+  peer = p;
+  p.on("open", () => {
+    if (peer !== p) return;
+    const conn = p.connect(PEER_PREFIX + c, { reliable: true });
+    hostConn = conn;
+    const t = setTimeout(() => { if (hostConn === conn && !conn.open) retryLater(c, "Couldn't reach the host. Retrying…"); }, 9000);
+    conn.on("open", () => {
+      clearTimeout(t); clearTimeout(loadTimer);
+      mode = "online"; banner("");
+      conn.send({ type: "hello", pid: me.id, seat: mySeat });
+      lastHeard = Date.now();
+      clearInterval(beatTimer);
+      beatTimer = setInterval(() => {
+        if (hostConn !== conn) return;
+        if (Date.now() - lastHeard > 9000) { retryLater(c, "The host left. Reconnecting…"); return; }
+        try { conn.send({ type: "ping" }); } catch {}
+      }, 3000);
+      render();
+    });
+    conn.on("data", msg => {
+      lastHeard = Date.now();
+      if (!msg || typeof msg !== "object") return;
+      if (typeof msg.now === "number") clockOffset = msg.now - Date.now();
+      if (msg.type === "bye") { if (hostConn === conn) retryLater(c, "The host left. Reconnecting…"); return; }
+      if (msg.type !== "sync") return;
+      const s = msg.state;
+      state = s && s.roster && Array.isArray(s.battles) ? s : null;
+      players = msg.players && typeof msg.players === "object" ? msg.players : {};
+      mySeat = players[me.id] || null;
+      render();
+    });
+    conn.on("close", () => { if (hostConn === conn) retryLater(c, "The host left. Reconnecting…"); });
+  });
+  p.on("error", err => {
+    if (peer !== p) return;
+    if (err.type === "peer-unavailable") retryLater(c, "The host left. Reconnecting…");
+    else if (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)) retryLater(c, "Lost the connection to the room. Retrying…");
+  });
+}
+window.addEventListener("pagehide", () => {
+  if (isHost) hostConns.forEach(e => { try { e.conn.send({ type: "bye" }); } catch {} });
+  else if (hostConn && hostConn.open) try { hostConn.send({ type: "bye" }); } catch {}
+});
+
+// ---------- boot ----------
+me.id = cleanId(store.get("rb-id")) || ("r" + Math.random().toString(36).slice(2, 12));
+store.set("rb-id", me.id);
+// Rejoin automatically if this browser was seated here before (e.g. after a reload).
+if (store.get("rb-seated-" + code) === "1" && store.get("rb-name")) mySeat = { name: store.get("rb-name"), at: Date.now() };
+setInterval(() => { if (mode === "online") store.set("rb-seated-" + code, players[me.id] ? "1" : ""); }, 2000);
+render();
+if (typeof window.Peer !== "function") { mode = "offline"; render(); }
+else {
+  if (!location.hash.startsWith("#room-")) { const fresh = Math.random().toString(36).slice(2, 8); history.replaceState(null, "", "#room-" + fresh); code = fresh; $("tableInput").value = fresh; }
+  peerOpen(code);
+}
+window.__rb = { applyAction, plan, verseTokens, blanks, VERSES, get state() { return state; } };
+})();
+</script>
