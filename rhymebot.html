@@ -185,12 +185,13 @@ form.write { display: grid; gap: 12px; }
       <section class="panel">
         <h2>How to play</h2>
         <ol class="rules">
-          <li>Everyone joins with a stage name. You need at least 3 players.</li>
+          <li>Everyone joins with a stage name. You need at least 2 players.</li>
           <li>Each round, players are paired up into battles. Both rappers in a battle get the same verse with blanks.</li>
           <li>Fill in your blanks before the clock runs out. Try to rhyme.</li>
           <li>The robot raps both verses, one after the other.</li>
           <li>Everyone not in that battle votes. Each vote is worth 100, and the winner gets a 100 bonus.</li>
           <li>With an odd number of players, one person sits out each round and judges.</li>
+          <li>Only 2 players? The robot judges, mostly on how well your line endings rhyme.</li>
         </ol>
       </section>
     </aside>
@@ -287,7 +288,7 @@ function syncRoster(s, players) {
 function newRound(s, players, now) {
   syncRoster(s, players);
   let ids = shuffle(Object.keys(players));
-  if (ids.length < 3) { s.phase = "final"; s.deadline = null; s.ended = "players"; return s; }
+  if (ids.length < 2) { s.phase = "final"; s.deadline = null; s.ended = "players"; return s; }
   s.sitOut = null;
   if (ids.length % 2) {
     const min = Math.min(...ids.map(id => s.roster[id].sat));
@@ -306,7 +307,7 @@ function newRound(s, players, now) {
   return s;
 }
 function newGame(prev, players, rounds, now) {
-  if (Object.keys(players).length < 3) return null;
+  if (Object.keys(players).length < 2) return null;
   const s = { gameNo: ((prev && prev.gameNo) || 0) + 1, rounds, round: 0, roster: {}, used: [], battles: [], cur: 0 };
   return newRound(s, players, now);
 }
@@ -322,12 +323,31 @@ function startPerform(s, i, now) {
 }
 const voters = (s, players) => { const b = s.battles[s.cur]; return Object.keys(players).filter(id => id !== b.a && id !== b.b); };
 const allVoted = (s, players, now) => now >= s.voteAt && voters(s, players).every(id => s.battles[s.cur].votes[id]);
-function finishBattle(s, now) {
+// Robot judge, used when a battle has no audience (a 2-player game): mostly rhymes, a little luck.
+const rhymeTail = w => { const x = String(w || "").toLowerCase().replace(/[^a-z]/g, ""); const m = x.match(/[aeiouy]+[^aeiouy]*[aeiouy]*$/); return m ? m[0] : x; };
+const lastWord = t => String(t).trim().split(/\s+/).pop();
+function robotScore(b, who) {
+  const lines = verseTokens(b.verse, b.fills[b[who]]);
+  const ends = lines.map(toks => lastWord(toks[toks.length - 1].t));
+  const fills = lines.flat().filter(t => t.fill).map(t => lastWord(t.t));
+  // Only rhymes the player made count: each filled word that rhymes with a line ending or another filled word.
+  let pts = 0;
+  fills.forEach((w, i) => {
+    const others = [...ends, ...fills.filter((_, j) => j !== i)].filter(e => e.toLowerCase() !== w.toLowerCase());
+    if (others.some(e => rhymeTail(e) === rhymeTail(w))) pts += 2;
+  });
+  return Math.min(10, 2 + Math.min(7, pts) + Math.floor(Math.random() * 2));
+}
+function finishBattle(s, now, players) {
   const b = s.battles[s.cur];
   const va = Object.values(b.votes).filter(v => v === "a").length, vb = Object.values(b.votes).filter(v => v === "b").length;
-  const win = va > vb ? "a" : vb > va ? "b" : null;
-  const pts = { a: va * VOTE_PTS + (win === "a" ? WIN_BONUS : 0), b: vb * VOTE_PTS + (win === "b" ? WIN_BONUS : 0) };
-  b.res = { va, vb, win, pts };
+  let win = va > vb ? "a" : vb > va ? "b" : null, pts, robot = null;
+  if (va + vb === 0 && players && voters(s, players).length === 0) {
+    robot = { a: robotScore(b, "a"), b: robotScore(b, "b") };
+    win = robot.a > robot.b ? "a" : robot.b > robot.a ? "b" : null;
+    pts = { a: robot.a * 20 + (win === "a" ? WIN_BONUS : 0), b: robot.b * 20 + (win === "b" ? WIN_BONUS : 0) };
+  } else pts = { a: va * VOTE_PTS + (win === "a" ? WIN_BONUS : 0), b: vb * VOTE_PTS + (win === "b" ? WIN_BONUS : 0) };
+  b.res = { va, vb, win, pts, robot };
   for (const k of ["a", "b"]) if (s.roster[b[k]]) s.roster[b[k]].score += pts[k];
   s.phase = "result"; s.deadline = now + RESULT_MS;
   return s;
@@ -347,7 +367,7 @@ function tickDue(s, players, now) {
 }
 function advance(s, players, now) {
   if (s.phase === "write") return startPerform(s, 0, now);
-  if (s.phase === "perform") return finishBattle(s, now);
+  if (s.phase === "perform") return finishBattle(s, now, players);
   if (s.phase === "result") return afterResult(s, now);
   if (s.phase === "round") return newRound(s, players, now);
   return null;
@@ -377,7 +397,7 @@ function applyAction(cur, a, ctx) {
     const b = cur.battles[cur.cur];
     if (!players[a.pid] || a.pid === b.a || a.pid === b.b || (a.pick !== "a" && a.pick !== "b")) return null;
     b.votes[a.pid] = a.pick;
-    if (allVoted(cur, players, now)) finishBattle(cur, now);
+    if (allVoted(cur, players, now)) finishBattle(cur, now, players);
     return cur;
   }
   if (a.kind === "tick") return a.key === stepKey(cur) && tickDue(cur, players, now) ? advance(cur, players, now) : null;
@@ -399,7 +419,7 @@ function cleanCode(v) { return (v || "").toLowerCase().replace(/[^a-z0-9-]/g, ""
 function currentCode() { const h = location.hash.replace(/^#/, ""); return h.startsWith("room-") ? cleanCode(h.slice(5)) || "lobby" : "lobby"; }
 let code = currentCode();
 $("tableInput").value = code;
-$("nameInput").value = store.get("rb-name") || "";
+$("nameInput").value = (() => { try { return sessionStorage.getItem("rb-name"); } catch { return null; } })() || store.get("rb-name") || "";
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600); }
 function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.hidden = !msg; }
@@ -413,7 +433,7 @@ function dispatch(a) {
   else toast("Not connected to the host yet.");
 }
 function setSeat(join) {
-  const name = myName(); store.set("rb-name", name);
+  const name = myName(); store.set("rb-name", name); try { sessionStorage.setItem("rb-name", name); } catch {}
   mySeat = join ? { name, at: (mySeat && mySeat.at) || Date.now() } : null;
   if (isHost) { if (mySeat) players[me.id] = mySeat; else delete players[me.id]; hostBroadcast(); render(); }
   else if (hostConn && hostConn.open) hostConn.send({ type: "seat", seat: mySeat });
@@ -438,7 +458,7 @@ function hit(kind, t) {
   const ac = actx, out = ac.createGain(); out.connect(ac.destination);
   if (kind === "kick") {
     const o = ac.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .25);
-    out.gain.setValueAtTime(.55, t); out.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(out); o.start(t); o.stop(t + .4);
+    out.gain.setValueAtTime(.4, t); out.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(out); o.start(t); o.stop(t + .4);
   } else {
     const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = noiseBuf;
     f.type = "highpass"; f.frequency.value = kind === "snare" ? 1200 : 7000;
@@ -458,16 +478,100 @@ function scheduleBeat(rel, end) {
     lastStep = st;
   }
 }
-let voice = null;
-function pickVoice() {
-  try { const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); voice = vs.find(v => /google us|samantha|daniel|alex|fred/i.test(v.name)) || vs[0] || null; } catch {}
+// ---------- voice: Kokoro (a neural TTS model that runs in the browser), with the built-in voice as a fallback ----------
+const KOKORO_URL = "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
+const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
+const VOICES = { a: "am_fenrir", b: "af_heart", mc: "bm_george" };
+let worker = null, ttsState = "idle", ttsPct = 0, genBusy = false, want = [], voiceEnd = 0, genSeq = 0;
+const clips = new Map(), playing = new Set(), pending = new Map();
+const clipKey = (text, v) => v + "|" + text;
+// The model runs in a worker so generating speech never freezes the stage animation.
+const WORKER_SRC = `
+import { KokoroTTS } from "${KOKORO_URL}";
+let tts;
+self.onmessage = async ({ data }) => {
+  if (data.type === "load") {
+    try {
+      tts = await KokoroTTS.from_pretrained("${KOKORO_MODEL}", { dtype: "q8", device: "wasm",
+        progress_callback: e => { if (e && e.status === "progress" && /onnx/.test(e.file || "")) self.postMessage({ type: "progress", pct: Math.round(e.progress || 0) }); } });
+      self.postMessage({ type: "ready" });
+    } catch (e) { self.postMessage({ type: "failed", error: String(e) }); }
+  } else if (data.type === "gen") {
+    try {
+      const out = await tts.generate(data.text, { voice: data.v, speed: data.speed });
+      self.postMessage({ type: "clip", id: data.id, audio: out.audio, rate: out.sampling_rate }, [out.audio.buffer]);
+    } catch (e) { self.postMessage({ type: "clip", id: data.id, audio: null }); }
+  }
+};`;
+function loadVoice() {
+  if (ttsState !== "idle") return;
+  ttsState = "loading";
+  try {
+    worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })), { type: "module" });
+    worker.onmessage = ({ data }) => {
+      if (data.type === "progress") { if (data.pct !== ttsPct) { ttsPct = data.pct; renderRail(); } }
+      else if (data.type === "ready") { ttsState = "ready"; renderRail(); pump(); }
+      else if (data.type === "failed") { console.warn("Kokoro voice unavailable, using the built-in voice.", data.error); ttsState = "failed"; renderRail(); }
+      else if (data.type === "clip") { const r = pending.get(data.id); pending.delete(data.id); if (r) r(data.audio ? { data: data.audio, rate: data.rate } : null); }
+    };
+    worker.onerror = e => { console.warn("Kokoro worker failed.", e.message); ttsState = "failed"; renderRail(); };
+    worker.postMessage({ type: "load" });
+  } catch (e) { ttsState = "failed"; }
 }
-try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch {}
-function say(text, rate = 1.2) {
-  if (!sound || !("speechSynthesis" in window)) return;
-  try { const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.pitch = .35; u.rate = rate; u.volume = 1; speechSynthesis.speak(u); } catch {}
+function gen(text, v, speed = 1.1) {
+  return new Promise(res => { const id = ++genSeq; pending.set(id, res); worker.postMessage({ type: "gen", id, text, v, speed }); });
 }
-function hush() { try { speechSynthesis.cancel(); } catch {} }
+// Generate clips one at a time, in the order they'll be needed.
+async function pump() {
+  if (genBusy || ttsState !== "ready" || !want.length) return;
+  genBusy = true;
+  const job = want.shift();
+  clips.set(job.k, await gen(job.text, job.v));
+  genBusy = false; pump();
+}
+const lineText = toks => toks.map(w => w.t + w.tail).join(" ");
+const openText = (s, i) => `Battle ${ord(i + 1)}. ${nameOf(s.battles[i].a)} versus ${nameOf(s.battles[i].b)}.`;
+const respondText = (s, i) => `${nameOf(s.battles[i].b)}, respond!`;
+// Queue every line we'll need from the current battle on; verses are queued as soon as their rapper locks in.
+function queueVoices(s) {
+  if (!sound || !s || !["write", "perform", "result"].includes(s.phase)) return;
+  const from = s.phase === "write" ? 0 : s.phase === "result" ? s.cur + 1 : s.cur;
+  const list = [];
+  for (let i = from; i < s.battles.length; i++) {
+    const b = s.battles[i];
+    list.push([openText(s, i), VOICES.mc]);
+    if (b.fills[b.a]) verseTokens(b.verse, b.fills[b.a]).forEach(t => list.push([lineText(t), VOICES.a]));
+    list.push([respondText(s, i), VOICES.mc]);
+    if (b.fills[b.b]) verseTokens(b.verse, b.fills[b.b]).forEach(t => list.push([lineText(t), VOICES.b]));
+  }
+  want = list.map(([text, v]) => ({ k: clipKey(text, v), text, v })).filter(j => !clips.has(j.k));
+  pump();
+}
+function say(text, v, rate = 1.1) {
+  if (!sound) return;
+  const c = clips.get(clipKey(text, v)), ac = audio();
+  if (c && ac) {
+    const at = Math.max(ac.currentTime, voiceEnd);
+    if (at - ac.currentTime > 2) return; // running too far behind the words on screen: drop it
+    const buf = ac.createBuffer(1, c.data.length, c.rate); buf.copyToChannel(c.data, 0);
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
+    src.start(at); voiceEnd = at + buf.duration;
+    playing.add(src); src.onended = () => playing.delete(src);
+    return;
+  }
+  if (!("speechSynthesis" in window)) return;
+  try { const u = new SpeechSynthesisUtterance(text); u.rate = rate; speechSynthesis.speak(u); } catch {}
+}
+// For one-off lines (the champion): use Kokoro if it can make the clip quickly, else the built-in voice.
+async function sayNow(text, v) {
+  if (!sound) return;
+  if (ttsState === "ready" && !clips.has(clipKey(text, v))) clips.set(clipKey(text, v), await gen(text, v, 1.05));
+  say(text, v, 1);
+}
+function hush() {
+  try { speechSynthesis.cancel(); } catch {}
+  playing.forEach(src => { try { src.stop(); } catch {} }); playing.clear(); voiceEnd = 0;
+}
 
 // ---------- rendering ----------
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -509,6 +613,7 @@ function versePara(b, who) {
 }
 
 function render() {
+  if (sound && state && state.phase !== "final") { loadVoice(); queueVoices(state); }
   renderRail();
   renderMain();
   frame();
@@ -536,7 +641,7 @@ function renderRail() {
     ul.append(li);
   });
   $("endBtn").hidden = !(s && s.phase !== "final" && players[me.id]);
-  $("soundBtn").textContent = `Sound: ${sound ? "on" : "off"}`;
+  $("soundBtn").textContent = !sound ? "Sound: off" : ttsState === "loading" ? `Sound: on · voice ${ttsPct}%` : ttsState === "failed" ? "Sound: on (basic voice)" : "Sound: on";
 }
 
 function mainKey() {
@@ -568,8 +673,8 @@ function lobbyControls() {
   const sel = el("select"); sel.setAttribute("aria-label", "Rounds");
   [1, 2, 3, 4, 5].forEach(r => { const o = el("option", "", `${r} round${r > 1 ? "s" : ""}`); o.value = r; if (r === roundsPick) o.selected = true; sel.append(o); });
   sel.onchange = () => { roundsPick = Number(sel.value); store.set("rb-rounds", roundsPick); };
-  const go = btn(n < 3 ? `Need ${3 - n} more player${3 - n > 1 ? "s" : ""}` : "Start the battle", "primary big", () => { audio(); dispatch({ kind: "start", rounds: roundsPick }); });
-  go.disabled = n < 3 || !players[me.id];
+  const go = btn(n < 2 ? "Need 1 more player" : "Start the battle", "primary big", () => { audio(); dispatch({ kind: "start", rounds: roundsPick }); });
+  go.disabled = n < 2 || !players[me.id];
   row.append(sel, go);
   return row;
 }
@@ -578,7 +683,7 @@ function lobbyView() {
   const mc = el("div", "mc"), right = el("div", "verse");
   right.append(el("p", "big-title", "Who's got bars?"));
   const n = Object.keys(players).length;
-  right.append(el("p", "status", n ? `${n} player${n > 1 ? "s" : ""} in the room. ${n % 2 && n >= 3 ? "Odd number: one person sits out each round and judges." : ""}` : "Pick a stage name on the right and join. Send the invite link to your friends."));
+  right.append(el("p", "status", n ? `${n} player${n > 1 ? "s" : ""} in the room. ${n === 2 ? "Just the two of you: the robot judges." : n % 2 ? "Odd number: one person sits out each round and judges." : ""}` : "Pick a stage name on the right and join. Send the invite link to your friends."));
   const chips = el("div", "chips"); Object.values(players).forEach(p => chips.append(el("span", "chip done", p.name))); right.append(chips);
   if (players[me.id]) right.append(lobbyControls()); else right.append(btn("Join the game", "primary big", () => { audio(); setSeat(true); }));
   mc.append(robot(), right); st.append(mc);
@@ -669,6 +774,7 @@ function renderVoteArea(s) {
   $("voteTimer").hidden = false;
   const iBattle = me.id === b.a || me.id === b.b, canVote = !!players[me.id] && !iBattle, mine = b.votes[me.id];
   const elig = voters(s, players), cast = elig.filter(id => b.votes[id]).length;
+  if (!elig.length) { area.append(el("p", "status", "No audience for this one. The robot is judging…")); return; }
   area.append(el("p", "status", iBattle ? `The crowd is voting on your battle. ${cast} of ${elig.length} votes in.`
     : !players[me.id] ? `Join the game to vote. ${cast} of ${elig.length} votes in.`
     : mine ? `You voted for ${nameOf(b[mine])}. ${cast} of ${elig.length} votes in.` : "Who won? Tap your pick."));
@@ -689,13 +795,13 @@ function renderVoteArea(s) {
 function resultView(s) {
   const b = s.battles[s.cur], r = b.res;
   const st = stageShell(`Round ${s.round} of ${s.rounds} · Battle ${s.cur + 1} of ${s.battles.length} · Results`, matchup(b), true);
-  st.append(el("p", "big-title", r.win ? `${nameOf(b[r.win])} takes it!` : r.va + r.vb ? "It's a tie!" : "No votes. Nobody scores."));
+  st.append(el("p", "big-title", r.win ? `${nameOf(b[r.win])} takes it!` : r.va + r.vb || r.robot ? "It's a tie!" : "No votes. Nobody scores."));
   const g = el("div", "panelgrid");
   for (const who of ["a", "b"]) {
     const c = el("div", "vcard k" + who + (r.win === who ? " win" : ""));
-    const h = el("h3", "", nameOf(b[who])); if (r.win === who) h.append(el("span", "badge", (who === "a" ? r.vb : r.va) === 0 && (r.va + r.vb) > 1 ? "Knockout" : "Winner"));
+    const h = el("h3", "", nameOf(b[who])); if (r.win === who) h.append(el("span", "badge", !r.robot && (who === "a" ? r.vb : r.va) === 0 && (r.va + r.vb) > 1 ? "Knockout" : "Winner"));
     const votes = who === "a" ? r.va : r.vb;
-    c.append(h, el("div", "pts", `+${r.pts[who]}`), el("p", "status", `${votes} vote${votes === 1 ? "" : "s"}`), versePara(b, who));
+    c.append(h, el("div", "pts", `+${r.pts[who]}`), el("p", "status", r.robot ? `Robot judge: ${r.robot[who]}/10` : `${votes} vote${votes === 1 ? "" : "s"}`), versePara(b, who));
     g.append(c);
   }
   st.append(g);
@@ -725,11 +831,11 @@ function finalView(s) {
   const best = top.length ? top[0].score : 0, champs = top.filter(r => r.score === best && best > 0);
   const mc = el("div", "mc"), right = el("div", "verse");
   right.append(el("p", "big-title", champs.length === 1 ? `${champs[0].name} is the champion!` : champs.length ? `Shared crown: ${champs.map(c => c.name).join(" & ")}` : "Game over"));
-  if (s.ended === "players") right.append(el("p", "status", "Fewer than 3 players left, so the game ended."));
+  if (s.ended === "players") right.append(el("p", "status", "Fewer than 2 players left, so the game ended."));
   mc.append(robot(), right); st.append(mc, leaderboard(s));
   if (players[me.id]) st.append(lobbyControls());
   else st.append(btn("Join the next game", "primary", () => setSeat(true)));
-  if (!view.spoken.has("champ") && champs.length === 1) { view.spoken.add("champ"); say(`${champs[0].name} is the champion`, 1); }
+  if (!view.spoken.has("champ") && champs.length === 1) { view.spoken.add("champ"); sayNow(`${champs[0].name} is the champion!`, VOICES.mc); }
   return st;
 }
 
@@ -758,12 +864,12 @@ function frame() {
   // Voice and beat only for what's happening now, so a late joiner doesn't hear a pile-up.
   if (sound && rel > -1500 && rel < P.total) {
     const ac = audio(); if (ac && rel >= 0) scheduleBeat(rel, P.total);
-    if (!view.spoken.has("open") && rel < 0) { view.spoken.add("open"); say(`Battle ${ord(s.cur + 1)}. ${nameOf(s.battles[s.cur].a)} versus ${nameOf(s.battles[s.cur].b)}.`, 1.1); }
+    if (!view.spoken.has("open") && rel < 0) { view.spoken.add("open"); say(openText(s, s.cur), VOICES.mc); }
     P.segs.forEach((g, i) => {
       if (view.spoken.has(i) || rel < g.start || rel - g.start > 700) return;
       view.spoken.add(i);
-      if (g.kind === "line") say(g.words.map(w => w.t + w.tail).join(" "), 1.25);
-      else if (g.who === "b") say(`${nameOf(s.battles[s.cur].b)}, respond!`, 1.2);
+      if (g.kind === "line") say(lineText(g.words), VOICES[g.who], 1.25);
+      else if (g.who === "b") say(respondText(s, s.cur), VOICES.mc, 1.2);
     });
   }
   const area = $("voteArea");
@@ -773,7 +879,7 @@ setInterval(frame, 100);
 
 // ---------- controls ----------
 $("joinBtn").onclick = () => { audio(); setSeat(!players[me.id]); };
-$("soundBtn").onclick = () => { sound = !sound; store.set("rb-sound", sound ? "on" : "off"); if (!sound) hush(); else audio(); renderRail(); };
+$("soundBtn").onclick = () => { sound = !sound; store.set("rb-sound", sound ? "on" : "off"); if (!sound) hush(); else audio(); render(); };
 $("inviteBtn").onclick = () => {
   const url = location.href, done = () => toast("Invite link copied. Send it to your friends.");
   try { navigator.clipboard.writeText(url).then(done, () => toast(url)); } catch { toast(url); }
@@ -786,7 +892,7 @@ $("endBtn").onclick = () => {
 };
 let nameTimer = null;
 $("nameInput").addEventListener("input", () => {
-  store.set("rb-name", myName());
+  store.set("rb-name", myName()); try { sessionStorage.setItem("rb-name", myName()); } catch {}
   clearTimeout(nameTimer);
   nameTimer = setTimeout(() => { if (players[me.id] && players[me.id].name !== myName()) setSeat(true); }, 700);
 });
@@ -936,11 +1042,13 @@ window.addEventListener("pagehide", () => {
 });
 
 // ---------- boot ----------
-me.id = cleanId(store.get("rb-id")) || ("r" + Math.random().toString(36).slice(2, 12));
-store.set("rb-id", me.id);
+// Player identity lives per tab (sessionStorage), so each tab or window is its own player and a reload keeps your seat.
+const tabStore = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} } };
+me.id = cleanId(tabStore.get("rb-id")) || ("r" + Math.random().toString(36).slice(2, 12));
+tabStore.set("rb-id", me.id);
 // Rejoin automatically if this browser was seated here before (e.g. after a reload).
-if (store.get("rb-seated-" + code) === "1" && store.get("rb-name")) mySeat = { name: store.get("rb-name"), at: Date.now() };
-setInterval(() => { if (mode === "online") store.set("rb-seated-" + code, players[me.id] ? "1" : ""); }, 2000);
+if (tabStore.get("rb-seated-" + code) === "1") mySeat = { name: myName(), at: Date.now() };
+setInterval(() => { if (mode === "online") tabStore.set("rb-seated-" + code, players[me.id] ? "1" : ""); }, 2000);
 render();
 if (typeof window.Peer !== "function") { mode = "offline"; render(); }
 else {
