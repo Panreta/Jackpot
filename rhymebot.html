@@ -85,6 +85,7 @@ h1 span { color: var(--a); }
 .lyrics { min-height: 190px; display: grid; gap: 6px; align-content: center; }
 .who { font-family: var(--f-display); font-size: clamp(22px, 4vw, 34px); line-height: 1.05; overflow-wrap: anywhere; }
 .verse { display: grid; gap: 4px; }
+.cue { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--hi); }
 .line { margin: 0; font-size: clamp(17px, 2.6vw, 23px); font-weight: 700; line-height: 1.35; }
 .w { opacity: .14; transition: opacity .12s; display: inline-block; }
 .w.on { opacity: 1; }
@@ -113,9 +114,14 @@ h1 span { color: var(--a); }
 form.write { display: grid; gap: 12px; }
 .wline { margin: 0; font-size: clamp(16px, 2.4vw, 20px); font-weight: 700; line-height: 2.1; }
 .wline input { width: clamp(120px, 26vw, 200px); padding: 3px 8px; border: 0; border-bottom: 3px solid var(--hi); border-radius: 6px 6px 0 0; background: rgba(255,255,255,.1); color: var(--stage-ink); font-weight: 800; }
+.slot { display: inline-flex; align-items: stretch; white-space: nowrap; vertical-align: baseline; }
+.dice { border: 0; border-bottom: 3px solid var(--hi); background: rgba(255,255,255,.16); border-radius: 0 6px 0 0; padding: 0 7px; font-size: 16px; line-height: 1; }
+.dice:hover { background: rgba(255,255,255,.28); }
+.wline .slot input { border-radius: 6px 0 0 0; }
 .wline input::placeholder { color: #A9A2BC; font-weight: 500; font-size: .85em; }
 .stage .btn { background: transparent; color: var(--stage-ink); border-color: var(--stage-dim); }
 .stage .btn.primary { background: var(--hi); color: #17141F; border-color: var(--hi); }
+form.write .row .btn.primary { flex: 1 1 200px; }
 
 .board { display: grid; gap: 6px; }
 .brow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.06); font-size: 17px; font-weight: 700; }
@@ -150,8 +156,8 @@ form.write { display: grid; gap: 12px; }
 <div class="wrap">
   <header class="top">
     <h1>Rhyme <span>Bot</span></h1>
-    <p class="tagline">Fill in the blanks of a rap verse. The robot spits it on stage, head to head, and the crowd picks the winner.</p>
-    <button class="btn" id="soundBtn" type="button">Sound: on</button>
+    <p class="tagline">Fill in the blanks of a rap verse. The robot drops the beat and the lyrics, you rap it out loud, and the crowd picks the winner.</p>
+    <button class="btn" id="soundBtn" type="button">Beat: on</button>
     <form class="tablebox" id="tableForm">
       <span>Room</span>
       <input id="tableInput" type="text" maxlength="20" aria-label="Room name" autocomplete="off">
@@ -187,8 +193,8 @@ form.write { display: grid; gap: 12px; }
         <ol class="rules">
           <li>Everyone joins with a stage name. You need at least 2 players.</li>
           <li>Each round, players are paired up into battles. Both rappers in a battle get the same verse with blanks.</li>
-          <li>Fill in your blanks before the clock runs out. Try to rhyme.</li>
-          <li>The robot raps both verses, one after the other.</li>
+          <li>Fill in your blanks before the clock runs out. Try to rhyme. Stuck? Hit 🎲 for a random word. Anything left empty gets one automatically.</li>
+          <li>The robot puts each verse up on screen over a beat, word by word. When it's your verse, rap it out loud!</li>
           <li>Everyone not in that battle votes. Each vote is worth 100, and the winner gets a 100 bonus.</li>
           <li>With an odd number of players, one person sits out each round and judges.</li>
           <li>Only 2 players? The robot judges, mostly on how well your line endings rhyme.</li>
@@ -236,7 +242,6 @@ const VERSES = [
   ["One small step for man, one giant step for [noun]", "I rap so good they put me on a [object]", "You rap so bad they put you in [place]", "With a [animal] and a [rhymes with 'place']"],
   ["Let me break it down like a [machine]", "You're as fresh as a [noun] that's been in the [place]", "I'm number one, you're number [big number]", "I'm a [noun] supreme, you're a [noun] [rhymes with 'supreme']"],
 ];
-const FALLBACK = ["beep boop", "error 404", "static", "a toaster", "loading", "nothing", "a blank stare", "null"];
 const WRITE_MS = 120000, VOTE_MS = 25000, RESULT_MS = 9000, ROUND_MS = 12000, LEAD_MS = 2000, STEP = 300; // STEP: one beat-eighth at 100 BPM
 const VOTE_PTS = 100, WIN_BONUS = 100;
 
@@ -247,6 +252,100 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const blankRe = /\[([^\]]+)\]/g;
 const blanks = v => VERSES[v].join("\n").match(blankRe).map(h => h.slice(1, -1));
 
+// ---------- random words for blanks (the 🎲 button, and anything left empty when time runs out) ----------
+const W = s => s.split("|");
+const RHYMES = {
+  friends: W("bookends|loose ends|split ends|weekends|amends|lens|trends|benz"), snack: W("Big Mac|backpack|heart attack|kayak|lilac|yak|soundtrack|knick-knack"),
+  sport: W("fort|escort|passport|book report|tennis court|airport|food court|snort"), yacht: W("pot|parking spot|robot|ink blot|forget-me-not|cot|hot pot|apricot"),
+  hurt: W("dirt|dessert|yogurt|T-shirt|skirt|alert|squirt|introvert"), you: W("glue|kung fu|shampoo|kangaroo|the zoo|igloo|tofu|barbecue"),
+  rain: W("airplane|choo-choo train|candy cane|weather vane|crane|drain|Spain|novocaine"), container: W("trainer|complainer|drainer|entertainer|no-brainer|retainer|campaigner|explainer"),
+  disaster: W("pasta|plaster|master blaster|broadcaster|toaster|scoutmaster|pastor|faster"), raps: W("naps|maps|caps|flip-flaps|snaps|traps|baps|laps"),
+  percent: W("tent|cement|basement|toothpaste scent|rent|event|dent|Lent"), track: W("back|snack|attack|shack|sack|Tic Tac|quack|zodiac"),
+  bulk: W("hulk|sulk|milk|skulk|mulch|incredible hulk"), place: W("face|space|pillowcase|suitcase|second place|briefcase|shoelace|bass"),
+  supreme: W("ice cream|daydream|steam|team|meme|bad dream|whipped cream|sunbeam"),
+};
+const PAIRS = [["cheese", "please"], ["orange", "door hinge"], ["pizza", "Mona Lisa"], ["banana", "Montana"], ["giraffe", "laugh"], ["moose", "juice"], ["spaghetti", "confetti"], ["llama", "pajama"], ["taco", "Waco"], ["noodle", "poodle"]];
+const BANK = [
+  [/plural/, /job/, W("plumbers|dentists|lifeguards|astronauts|clowns|librarians|chefs|mail carriers")],
+  [/plural noun/, null, W("pancakes|socks|traffic cones|potatoes|rubber ducks|bananas|cupcakes|lawn chairs|toasters|marshmallows|pigeons|hats")],
+  [/job/, null, W("mayor|plumber|dentist|lifeguard|astronaut|clown|librarian|lunch lady|DJ|crossing guard")],
+  [/baby animal/, null, W("kitten|puppy|duckling|piglet|baby goat|bunny|tadpole")],
+  [/small animal|cute animal/, null, W("hamster|kitten|bunny|chipmunk|hedgehog|baby penguin|guinea pig|mouse")],
+  [/animal/, null, W("goat|penguin|walrus|llama|raccoon|hippo|flamingo|chihuahua|sloth|kangaroo|pigeon|ostrich")],
+  [/clothing/, null, W("tutu|onesie|bathrobe|tuxedo|sombrero|fanny pack|crocs|ugly sweater")],
+  [/something heavy/, null, W("a piano|a fridge|a bowling ball|an elephant|a school bus|a brick")],
+  [/something huge/, null, W("a mountain|a blue whale|the moon|Texas|a skyscraper|a cruise ship")],
+  [/something harmless/, null, W("butterflies|bubbles|kittens|pillows|socks|clouds|sock puppets")],
+  [/something gross/, null, W("old socks|a gym bag|a wet dog|moldy cheese|a garbage truck|feet")],
+  [/something boring/, null, W("a spreadsheet|beige paint|a tax form|plain toast|a waiting room|a staple")],
+  [/old food/, null, W("week-old sushi|stale bread|moldy cheese|last year's turkey|sour milk")],
+  [/gross drink/, null, W("pickle juice|swamp water|expired milk|cold gravy|fish soup")],
+  [/drink/, null, W("lemonade|bubble tea|chocolate milk|orange juice|coconut water|espresso")],
+  [/dessert/, null, W("cheesecake|cotton candy|brownies|ice cream|apple pie|tiramisu|donuts")],
+  [/snack/, null, W("nachos|popcorn|pretzels|chips|beef jerky|gummy bears|cheese puffs")],
+  [/vegetable/, null, W("eggplant|carrot|broccoli|potato|pumpkin|cucumber|cabbage")],
+  [/condiment/, null, W("ketchup|mustard|hot|ranch|barbecue|mayo|soy")],
+  [/flavor/, null, W("vanilla|mint|bubblegum|garlic|lemon|cherry|pickle")],
+  [/food/, null, W("pizza|spaghetti|tacos|pancakes|meatballs|burritos|waffles|lasagna|sushi|cheese")],
+  [/liquid/, null, W("water|milk|soda|gravy|soup|maple syrup|apple juice")],
+  [/mythical/, null, W("dragon|unicorn|phoenix|griffin|kraken|yeti|minotaur")],
+  [/dinosaur/, null, W("T-Rex|velociraptor|triceratops|stegosaurus|brontosaurus")],
+  [/bug/, null, W("mosquito|ladybug|cockroach|ant|flea|gnat|caterpillar")],
+  [/superhero/, null, W("Batman|Superman|Wonder Woman|Spider-Man|the Hulk|Captain Planet")],
+  [/famous/, null, W("Beyoncé|Shakespeare|Einstein|Taylor Swift|Elvis|Gordon Ramsay|Shrek|Napoleon")],
+  [/group of people/, null, W("grandmas|pirates|kindergartners|accountants|ninjas|mimes")],
+  [/insult/, null, W("goofball|turnip|nerd|couch potato|clown|amateur|rookie|soggy noodle")],
+  [/silly nickname/, null, W("Captain Crumbs|Little Biscuit|Mister Pickles|Sir Snores-a-Lot|Noodle Arms|Baby Shark")],
+  [/catchphrase/, null, W("hasta la vista|cowabunga|yabba dabba doo|to infinity and beyond|I'll be back|let's go")],
+  [/exclamation/, null, W("whoa|holy moly|yikes|boom|no way|oh snap|yeehaw|bazinga")],
+  [/sound/, null, W("a squeaky door|a car alarm|a dial-up modem|a sad trombone|a duck|a kazoo|nails on a chalkboard")],
+  [/weather|natural disaster/, null, W("tornado|hurricane|blizzard|thunderstorm|earthquake|tsunami|volcano")],
+  [/household appliance|appliance|household object|machine/, null, W("toaster|microwave|blender|vacuum|dishwasher|lamp|hair dryer|fridge")],
+  [/vehicle/, null, W("golf cart|tractor|monster truck|limo|shopping cart|unicycle|submarine|hot air balloon")],
+  [/precious material/, null, W("gold|diamond|platinum|silver|ruby|pearl")],
+  [/material|substance/, null, W("steel|jelly|concrete|bubble wrap|peanut butter|glue|mud|butter")],
+  [/container/, null, W("bucket|boot|teacup|fishbowl|trophy|coconut|watering can")],
+  [/room in a house/, null, W("kitchen|bathroom|garage|attic|basement|closet|living room")],
+  [/an ancient place|ancient/, null, W("a pyramid|Stonehenge|a cave|ancient Rome|a museum|Atlantis")],
+  [/place/, null, W("Antarctica|Walmart|the library|Ohio|the DMV|Las Vegas|the moon|grandma's house|the gym|Paris")],
+  [/business/, null, W("car wash|pizza place|zoo|bowling alley|dentist's office|ice cream truck")],
+  [/money/, null, W("three dollars|a pack of gum|twelve cents|a million pennies|one coupon|a pile of nickels")],
+  [/big number/, null, W("a million|ninety-nine|ten thousand|a billion|five hundred")],
+  [/number/, null, W("two|three|seven|twelve|forty|a hundred|ninety-nine")],
+  [/age/, null, W("three|five|ninety|a hundred and two|twelve|eight")],
+  [/month/, null, W("January|February|July|August|December")],
+  [/season/, null, W("winter|summer|spring|autumn|monsoon")],
+  [/subject/, null, W("math|history|chemistry|dance|cooking|astrology|nap studies")],
+  [/sport/, null, W("ping pong|tennis|basketball|chess|dodgeball|bowling|mini golf")],
+  [/hobby/, null, W("knitting|bird watching|stamp collecting|yoga|karaoke|origami|scrapbooking")],
+  [/organization/, null, W("FBI|NASA|Girl Scouts|PTA|post office|board of dentists")],
+  [/invention/, null, W("sliced bread|the wheel|Wi-Fi|the microwave|sticky notes|the internet")],
+  [/impressive skill/, null, W("juggle chainsaws|speak five languages|do a backflip|fly a plane|solve a Rubik's cube")],
+  [/cold thing/, null, W("an ice cube|a snowman|a popsicle|a penguin|a freezer")],
+  [/color/, null, W("purple|neon green|hot pink|gold|turquoise|beige|orange")],
+  [/comparative/, null, W("taller|louder|smarter|fluffier|faster|cooler|sweatier")],
+  [/verb ending in -ing/, null, W("crying|napping|sneezing|melting|tap dancing|snoring|panicking|sweating")],
+  [/verb/, null, W("dance|sneeze|cry|moonwalk|whistle|nap|scream|bounce|wobble")],
+  [/adjective/, null, W("fluffy|stinky|sparkly|sleepy|crunchy|gigantic|spicy|sweaty|wobbly|legendary")],
+  [/object|noun|word/, null, W("banana|traffic cone|trumpet|potato|lamp|sock|cactus|bubble|pickle|kazoo")],
+];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// A random word for one blank; prev holds the blanks before it so "the same food" and "rhymes with it" work.
+function randomWord(hint, prev) {
+  const h = hint.toLowerCase(), r = h.match(/rhymes with '([^']+)'/);
+  if (r && RHYMES[r[1]]) return pick(RHYMES[r[1]]);
+  if (/same food/.test(h)) return prev[prev.length - 1] || pick(BANK.find(e => e[0].test("food"))[2]);
+  if (/rhymes with it/.test(h)) { const last = (prev[prev.length - 1] || "").toLowerCase(), pr = PAIRS.find(p => p[0] === last); return pr ? pr[1] : pick(PAIRS)[1]; }
+  if (h === "word") return pick(PAIRS)[0];
+  const e = BANK.find(([a, b]) => a.test(h) && (!b || b.test(h)));
+  return pick(e ? e[2] : BANK[BANK.length - 1][2]);
+}
+// Fill only the empty blanks of a verse.
+function randomFills(v, current) {
+  const out = [];
+  blanks(v).forEach((h, i) => out.push((current && current[i]) || randomWord(h, out)));
+  return out;
+}
 // Turn a verse + fills into lines of tokens: { t, fill, tail }.
 function verseTokens(v, fills) {
   let k = 0;
@@ -314,7 +413,7 @@ function newGame(prev, players, rounds, now) {
 const allWritten = (s, players) => s.battles.every(b => [b.a, b.b].every(id => b.fills[id] || !players[id]));
 function startPerform(s, i, now) {
   if (i === 0) s.battles.forEach(b => [b.a, b.b].forEach(id => {
-    if (!b.fills[id]) b.fills[id] = blanks(b.verse).map(() => FALLBACK[Math.floor(Math.random() * FALLBACK.length)]);
+    if (!b.fills[id]) b.fills[id] = randomFills(b.verse);
   }));
   const b = s.battles[i];
   s.cur = i; s.phase = "perform"; s.performAt = now + LEAD_MS;
@@ -478,100 +577,6 @@ function scheduleBeat(rel, end) {
     lastStep = st;
   }
 }
-// ---------- voice: Kokoro (a neural TTS model that runs in the browser), with the built-in voice as a fallback ----------
-const KOKORO_URL = "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
-const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
-const VOICES = { a: "am_fenrir", b: "af_heart", mc: "bm_george" };
-let worker = null, ttsState = "idle", ttsPct = 0, genBusy = false, want = [], voiceEnd = 0, genSeq = 0;
-const clips = new Map(), playing = new Set(), pending = new Map();
-const clipKey = (text, v) => v + "|" + text;
-// The model runs in a worker so generating speech never freezes the stage animation.
-const WORKER_SRC = `
-import { KokoroTTS } from "${KOKORO_URL}";
-let tts;
-self.onmessage = async ({ data }) => {
-  if (data.type === "load") {
-    try {
-      tts = await KokoroTTS.from_pretrained("${KOKORO_MODEL}", { dtype: "q8", device: "wasm",
-        progress_callback: e => { if (e && e.status === "progress" && /onnx/.test(e.file || "")) self.postMessage({ type: "progress", pct: Math.round(e.progress || 0) }); } });
-      self.postMessage({ type: "ready" });
-    } catch (e) { self.postMessage({ type: "failed", error: String(e) }); }
-  } else if (data.type === "gen") {
-    try {
-      const out = await tts.generate(data.text, { voice: data.v, speed: data.speed });
-      self.postMessage({ type: "clip", id: data.id, audio: out.audio, rate: out.sampling_rate }, [out.audio.buffer]);
-    } catch (e) { self.postMessage({ type: "clip", id: data.id, audio: null }); }
-  }
-};`;
-function loadVoice() {
-  if (ttsState !== "idle") return;
-  ttsState = "loading";
-  try {
-    worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })), { type: "module" });
-    worker.onmessage = ({ data }) => {
-      if (data.type === "progress") { if (data.pct !== ttsPct) { ttsPct = data.pct; renderRail(); } }
-      else if (data.type === "ready") { ttsState = "ready"; renderRail(); pump(); }
-      else if (data.type === "failed") { console.warn("Kokoro voice unavailable, using the built-in voice.", data.error); ttsState = "failed"; renderRail(); }
-      else if (data.type === "clip") { const r = pending.get(data.id); pending.delete(data.id); if (r) r(data.audio ? { data: data.audio, rate: data.rate } : null); }
-    };
-    worker.onerror = e => { console.warn("Kokoro worker failed.", e.message); ttsState = "failed"; renderRail(); };
-    worker.postMessage({ type: "load" });
-  } catch (e) { ttsState = "failed"; }
-}
-function gen(text, v, speed = 1.1) {
-  return new Promise(res => { const id = ++genSeq; pending.set(id, res); worker.postMessage({ type: "gen", id, text, v, speed }); });
-}
-// Generate clips one at a time, in the order they'll be needed.
-async function pump() {
-  if (genBusy || ttsState !== "ready" || !want.length) return;
-  genBusy = true;
-  const job = want.shift();
-  clips.set(job.k, await gen(job.text, job.v));
-  genBusy = false; pump();
-}
-const lineText = toks => toks.map(w => w.t + w.tail).join(" ");
-const openText = (s, i) => `Battle ${ord(i + 1)}. ${nameOf(s.battles[i].a)} versus ${nameOf(s.battles[i].b)}.`;
-const respondText = (s, i) => `${nameOf(s.battles[i].b)}, respond!`;
-// Queue every line we'll need from the current battle on; verses are queued as soon as their rapper locks in.
-function queueVoices(s) {
-  if (!sound || !s || !["write", "perform", "result"].includes(s.phase)) return;
-  const from = s.phase === "write" ? 0 : s.phase === "result" ? s.cur + 1 : s.cur;
-  const list = [];
-  for (let i = from; i < s.battles.length; i++) {
-    const b = s.battles[i];
-    list.push([openText(s, i), VOICES.mc]);
-    if (b.fills[b.a]) verseTokens(b.verse, b.fills[b.a]).forEach(t => list.push([lineText(t), VOICES.a]));
-    list.push([respondText(s, i), VOICES.mc]);
-    if (b.fills[b.b]) verseTokens(b.verse, b.fills[b.b]).forEach(t => list.push([lineText(t), VOICES.b]));
-  }
-  want = list.map(([text, v]) => ({ k: clipKey(text, v), text, v })).filter(j => !clips.has(j.k));
-  pump();
-}
-function say(text, v, rate = 1.1) {
-  if (!sound) return;
-  const c = clips.get(clipKey(text, v)), ac = audio();
-  if (c && ac) {
-    const at = Math.max(ac.currentTime, voiceEnd);
-    if (at - ac.currentTime > 2) return; // running too far behind the words on screen: drop it
-    const buf = ac.createBuffer(1, c.data.length, c.rate); buf.copyToChannel(c.data, 0);
-    const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
-    src.start(at); voiceEnd = at + buf.duration;
-    playing.add(src); src.onended = () => playing.delete(src);
-    return;
-  }
-  if (!("speechSynthesis" in window)) return;
-  try { const u = new SpeechSynthesisUtterance(text); u.rate = rate; speechSynthesis.speak(u); } catch {}
-}
-// For one-off lines (the champion): use Kokoro if it can make the clip quickly, else the built-in voice.
-async function sayNow(text, v) {
-  if (!sound) return;
-  if (ttsState === "ready" && !clips.has(clipKey(text, v))) clips.set(clipKey(text, v), await gen(text, v, 1.05));
-  say(text, v, 1);
-}
-function hush() {
-  try { speechSynthesis.cancel(); } catch {}
-  playing.forEach(src => { try { src.stop(); } catch {} }); playing.clear(); voiceEnd = 0;
-}
 
 // ---------- rendering ----------
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -613,7 +618,6 @@ function versePara(b, who) {
 }
 
 function render() {
-  if (sound && state && state.phase !== "final") { loadVoice(); queueVoices(state); }
   renderRail();
   renderMain();
   frame();
@@ -641,7 +645,7 @@ function renderRail() {
     ul.append(li);
   });
   $("endBtn").hidden = !(s && s.phase !== "final" && players[me.id]);
-  $("soundBtn").textContent = !sound ? "Sound: off" : ttsState === "loading" ? `Sound: on · voice ${ttsPct}%` : ttsState === "failed" ? "Sound: on (basic voice)" : "Sound: on";
+  $("soundBtn").textContent = `Beat: ${sound ? "on" : "off"}`;
 }
 
 function mainKey() {
@@ -656,7 +660,7 @@ function renderMain() {
   const s = state, main = $("main"), key = mainKey();
   // Write and perform views hold inputs or an animation, so only rebuild them when the step changes.
   if (key === view.key && s && (s.phase === "write" || s.phase === "perform")) { updateMain(); return; }
-  if (key !== view.key) { hush(); lastStep = -1; view.spoken = new Set(); view.plan = null; }
+  if (key !== view.key) { view.autoSend = null; lastStep = -1; view.spoken = new Set(); view.plan = null; }
   view.key = key;
   main.replaceChildren();
   if (mode !== "online") { const st = stageShell("Rhyme Bot", null); const mc = el("div", "mc"); mc.append(robot(), el("p", "status", mode === "connecting" ? "Connecting to the room…" : "Online play needs a network connection that allows WebRTC.")); st.append(mc); main.append(st); return; }
@@ -705,14 +709,28 @@ function writeView(s) {
           const inp = el("input"); inp.type = "text"; inp.maxLength = 30; inp.placeholder = part.slice(1, -1); inp.autocomplete = "off";
           inp.setAttribute("aria-label", `Blank ${k + 1}: ${part.slice(1, -1)}`);
           const saved = store.get(`rb-draft-${s.gameNo}-${s.round}-${k}`); if (saved) inp.value = saved;
-          const kk = k; inp.oninput = () => store.set(`rb-draft-${s.gameNo}-${s.round}-${kk}`, inp.value);
-          inputs.push(inp); p.append(inp); k++;
+          const kk = k, hint = part.slice(1, -1);
+          const save = () => store.set(`rb-draft-${s.gameNo}-${s.round}-${kk}`, inp.value);
+          inp.oninput = save;
+          const dice = el("button", "dice", "🎲"); dice.type = "button";
+          dice.title = `Random ${hint}`; dice.setAttribute("aria-label", `Random word for blank ${kk + 1}`);
+          dice.onclick = () => { inp.value = randomWord(hint, inputs.slice(0, kk).map(i => i.value.trim())); save(); };
+          const slot = el("span", "slot"); slot.append(inp, dice);
+          inputs.push(inp); p.append(slot); k++;
         } else if (part) p.append(part);
       });
       f.append(p);
     });
+    const fillAll = () => {
+      const vals = randomFills(b.verse, inputs.map(i => cleanFill(i.value)));
+      inputs.forEach((inp, i) => { if (!cleanFill(inp.value)) { inp.value = vals[i]; store.set(`rb-draft-${s.gameNo}-${s.round}-${i}`, inp.value); } });
+      return vals;
+    };
     const sub = el("button", "btn primary big", "Lock it in"); sub.type = "submit";
-    f.append(sub);
+    const row = el("div", "row"); row.append(btn("🎲 Fill the rest for me", "", fillAll), sub);
+    f.append(row);
+    // When the clock is about to run out, send what's typed and let the dice fill the rest.
+    view.autoSend = () => { audio(); dispatch({ kind: "submit", gameNo: s.gameNo, fills: fillAll() }); toast("Time's up! Random words filled your empty blanks."); };
     f.onsubmit = ev => {
       ev.preventDefault();
       const fills = inputs.map(i => cleanFill(i.value));
@@ -721,6 +739,7 @@ function writeView(s) {
       audio(); dispatch({ kind: "submit", gameNo: s.gameNo, fills });
     };
     st.append(f);
+    view.autoKey = `${s.gameNo}-${s.round}`;
     setTimeout(() => { const first = inputs.find(i => !i.value); if (first && !document.activeElement.closest("input,select")) first.focus({ preventScroll: true }); }, 0);
   } else {
     const mc = el("div", "mc"), right = el("div", "verse");
@@ -742,6 +761,7 @@ function performView(s) {
     const box = el("div", "verse"); box.dataset.who = who; box.hidden = true;
     box.style.setProperty("--who", `var(--${who})`);
     box.append(el("div", "who c" + who, nameOf(b[who])));
+    box.append(el("p", "cue", b[who] === me.id ? "🎤 You're on the mic! Rap these lines out loud with the beat." : `🎤 ${nameOf(b[who])} is on the mic. Listen up.`));
     view.plan.segs.filter(g => g.kind === "line" && g.who === who).forEach(g => {
       const p = el("p", "line");
       g.words.forEach((w, i) => { if (i) p.append(" "); const sp = el("span", "w" + (w.fill ? " fill" : ""), w.t + w.tail); sp.dataset.at = w.at; p.append(sp); });
@@ -835,7 +855,6 @@ function finalView(s) {
   mc.append(robot(), right); st.append(mc, leaderboard(s));
   if (players[me.id]) st.append(lobbyControls());
   else st.append(btn("Join the next game", "primary", () => setSeat(true)));
-  if (!view.spoken.has("champ") && champs.length === 1) { view.spoken.add("champ"); sayNow(`${champs[0].name} is the champion!`, VOICES.mc); }
   return st;
 }
 
@@ -847,6 +866,9 @@ function frame() {
     e.textContent = left == null ? "" : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
     e.classList.toggle("low", left != null && left <= 10);
   });
+  if (s && s.phase === "write" && view.autoSend && view.autoKey === `${s.gameNo}-${s.round}` && t >= s.deadline - 2500) {
+    const send = view.autoSend; view.autoSend = null; send();
+  }
   if (!s || s.phase !== "perform" || !view.plan) return;
   const rel = t - s.performAt, P = view.plan, bot = $("bot");
   if (!bot) return;
@@ -861,17 +883,8 @@ function frame() {
     if (on && !w.classList.contains("on")) { w.classList.add("on"); if (rel - at < 400) w.classList.add("now"); }
     else if (!on) w.classList.remove("on", "now");
   });
-  // Voice and beat only for what's happening now, so a late joiner doesn't hear a pile-up.
-  if (sound && rel > -1500 && rel < P.total) {
-    const ac = audio(); if (ac && rel >= 0) scheduleBeat(rel, P.total);
-    if (!view.spoken.has("open") && rel < 0) { view.spoken.add("open"); say(openText(s, s.cur), VOICES.mc); }
-    P.segs.forEach((g, i) => {
-      if (view.spoken.has(i) || rel < g.start || rel - g.start > 700) return;
-      view.spoken.add(i);
-      if (g.kind === "line") say(lineText(g.words), VOICES[g.who], 1.25);
-      else if (g.who === "b") say(respondText(s, s.cur), VOICES.mc, 1.2);
-    });
-  }
+  // The beat plays under the lyrics; the rappers themselves perform the words out loud.
+  if (sound && rel >= 0 && rel < P.total) { const ac = audio(); if (ac) scheduleBeat(rel, P.total); }
   const area = $("voteArea");
   if (area && !area.dataset.open && t >= s.voteAt) renderVoteArea(s);
 }
@@ -879,7 +892,7 @@ setInterval(frame, 100);
 
 // ---------- controls ----------
 $("joinBtn").onclick = () => { audio(); setSeat(!players[me.id]); };
-$("soundBtn").onclick = () => { sound = !sound; store.set("rb-sound", sound ? "on" : "off"); if (!sound) hush(); else audio(); render(); };
+$("soundBtn").onclick = () => { sound = !sound; store.set("rb-sound", sound ? "on" : "off"); if (sound) audio(); renderRail(); };
 $("inviteBtn").onclick = () => {
   const url = location.href, done = () => toast("Invite link copied. Send it to your friends.");
   try { navigator.clipboard.writeText(url).then(done, () => toast(url)); } catch { toast(url); }
