@@ -79,29 +79,28 @@ h1 span { color: var(--a); }
 .bot .neck { width: 50px; height: 12px; background: var(--metal-edge); }
 .bot .chest { width: 110px; height: 38px; background: var(--metal); border: 3px solid var(--metal-edge); border-radius: 10px 10px 4px 4px; display: flex; gap: 6px; align-items: center; justify-content: center; }
 .bot .chest b { width: 10px; height: 10px; border-radius: 50%; background: var(--stage-dim); }
-.bot.talk .chest b:nth-child(odd) { background: var(--glow); }
-.bot.talk { animation: bob .6s ease-in-out infinite; }
-.bot.talk .mouth i { animation: eq .3s ease-in-out infinite alternate; }
-.bot.talk .mouth i:nth-child(2) { animation-delay: -.1s; } .bot.talk .mouth i:nth-child(3) { animation-delay: -.22s; }
-.bot.talk .mouth i:nth-child(4) { animation-delay: -.05s; } .bot.talk .mouth i:nth-child(5) { animation-delay: -.17s; }
-.bot.talk .mouth i:nth-child(6) { animation-delay: -.26s; } .bot.talk .mouth i:nth-child(7) { animation-delay: -.12s; }
-.bot.idle .eyes i { animation: blink 4s infinite; }
-@keyframes eq { from { height: 4px; } to { height: 28px; } }
+/* The robot doesn't rap: it just nods to the beat (mouth stays still) while the lyrics run beside it. */
+.bot.groove .chest b:nth-child(odd) { background: var(--glow); }
+.bot.groove { animation: bob .6s ease-in-out infinite; }
+.bot.idle .eyes i, .bot.groove .eyes i { animation: blink 4s infinite; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px) rotate(-1deg); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 
-/* lyrics */
-.lyrics { min-height: 190px; display: grid; gap: 6px; align-content: center; }
+/* lyrics: shown as subtitles beside the robot; the current line is lit, the current word pops */
+.lyrics { min-height: 190px; display: grid; gap: 6px; align-content: center; background: rgba(0,0,0,.35); border-radius: 12px; padding: 14px 16px; }
 .who { font-family: var(--f-display); font-size: clamp(22px, 4vw, 34px); line-height: 1.05; overflow-wrap: anywhere; }
 .verse { display: grid; gap: 4px; }
 .cue { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--hi); }
-.line { margin: 0; font-size: clamp(17px, 2.6vw, 23px); font-weight: 700; line-height: 1.35; }
-.w { opacity: .14; transition: opacity .12s; display: inline-block; }
-.w.on { opacity: 1; }
+.line { margin: 0; font-size: clamp(17px, 2.6vw, 23px); font-weight: 700; line-height: 1.35; opacity: .5; transition: opacity .15s; }
+.line.cur { opacity: 1; }
+.line.past { opacity: .4; }
+.w { display: inline-block; transition: color .12s; }
+.line.cur .w:not(.on) { opacity: .55; }
+.line.cur .w.on:not(.fill) { color: var(--hi); }
 .w.fill { color: var(--who, var(--hi)); font-weight: 850; border-bottom: 3px solid currentColor; }
 .w.now { animation: pop .3s ease; }
 @keyframes pop { 0% { transform: scale(1.35); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bot.talk, .bot.talk .mouth i, .bot.idle .eyes i, .w.now { animation: none; } .bot.talk .mouth i { height: 18px; } }
+@media (prefers-reduced-motion: reduce) { .bot.groove, .bot.idle .eyes i, .bot.groove .eyes i, .w.now { animation: none; } }
 
 /* cards (write / vote / result) */
 .panelgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -165,7 +164,7 @@ form.write .row .btn.primary { flex: 1 1 200px; }
 <div class="wrap">
   <header class="top">
     <h1>Rhyme <span>Bot</span></h1>
-    <p class="tagline">Fill in the blanks of a rap verse. The robot drops the beat and the lyrics, you rap it out loud, and the crowd picks the winner.</p>
+    <p class="tagline">Fill in the blanks of a rap verse. The robot drops the beat and shows your lyrics, you rap them out loud, and the crowd picks the winner.</p>
     <button class="btn" id="soundBtn" type="button">Beat: on</button>
     <form class="tablebox" id="tableForm">
       <span>Room</span>
@@ -198,12 +197,19 @@ form.write .row .btn.primary { flex: 1 1 200px; }
       </section>
 
       <section class="panel">
+        <h2>Test mode</h2>
+        <p class="note">Fill the room with 5 robot players. They pick their own random words, and when they're in the audience they vote for a random rapper.</p>
+        <button class="btn" id="botsBtn" type="button">Add 5 robot players</button>
+        <p class="note" id="botsNote"></p>
+      </section>
+
+      <section class="panel">
         <h2>How to play</h2>
         <ol class="rules">
           <li>Everyone joins with a stage name. You need at least 2 players.</li>
-          <li>Each round, players are paired up into battles. Both rappers in a battle get the same verse with blanks.</li>
+          <li>Each round, players are paired up into battles. Each rapper in a battle gets their own verse with blanks.</li>
           <li>Fill in your blanks before the clock runs out. Try to rhyme. Stuck? Hit 🎲 for a random word. Anything left empty gets one automatically.</li>
-          <li>The robot puts each verse up on screen over a beat, word by word. When it's your verse, rap it out loud!</li>
+          <li>The robot plays a beat and shows each verse as subtitles, lighting up the line to rap. When it's your verse, rap it out loud!</li>
           <li>Everyone not in that battle votes. Each vote is worth 100, and the winner gets a 100 bonus.</li>
           <li>With an odd number of players, one person sits out each round and judges.</li>
           <li>Only 2 players? The robot judges, mostly on how well your line endings rhyme.</li>
@@ -218,7 +224,7 @@ form.write .row .btn.primary { flex: 1 1 200px; }
 <script>
 (() => {
 // ---------- verse bank ----------
-// [hint] marks a blank. Both rappers in a battle get the same verse.
+// [hint] marks a blank. Each rapper in a battle gets a different verse.
 const VERSES = [
   ["Step to the mic, I'm the [job] of this town", "You rap like a [animal] in a [piece of clothing]", "My bars hit harder than [something heavy]", "So sit yourself down and go eat your [food]"],
   ["They call me the [adjective] one, the legend, the boss", "I eat [plural noun] for breakfast with [condiment] sauce", "You came here to battle but you're [verb ending in -ing]", "Go home, little [insult], and stick to [hobby]"],
@@ -375,7 +381,7 @@ function plan(b) {
   let step = 0; const segs = [];
   for (const who of ["a", "b"]) {
     segs.push({ kind: "intro", who, start: step * STEP, end: (step + 6) * STEP }); step += 6;
-    verseTokens(b.verse, b.fills[b[who]]).forEach((toks, li) => {
+    verseTokens(b.verses[who], b.fills[b[who]]).forEach((toks, li) => {
       const start = step;
       const words = toks.map(tk => { const at = step * STEP; step += tk.fill ? Math.min(4, Math.max(1, tk.t.split(/\s+/).length)) : 1; return { ...tk, at }; });
       segs.push({ kind: "line", who, li, start: start * STEP, end: step * STEP, words });
@@ -405,11 +411,12 @@ function newRound(s, players, now) {
     ids = ids.filter(id => id !== s.sitOut);
   }
   let pool = shuffle(VERSES.map((_, i) => i).filter(i => !s.used.includes(i)));
-  if (pool.length < ids.length / 2) { s.used = []; pool = shuffle(VERSES.map((_, i) => i)); }
+  if (pool.length < ids.length) { s.used = []; pool = shuffle(VERSES.map((_, i) => i)); }
   s.battles = [];
+  // Each rapper gets a different verse, so nobody fills the same blanks as their opponent.
   for (let i = 0; i < ids.length; i += 2) {
-    const verse = pool.pop(); s.used.push(verse);
-    s.battles.push({ a: ids[i], b: ids[i + 1], verse, fills: {}, votes: {}, res: null });
+    const va = pool.pop(), vb = pool.pop(); s.used.push(va, vb);
+    s.battles.push({ a: ids[i], b: ids[i + 1], verses: { a: va, b: vb }, fills: {}, votes: {}, res: null });
   }
   s.round++; s.phase = "write"; s.cur = 0; s.deadline = now + WRITE_MS; s.performAt = null; s.voteAt = null;
   return s;
@@ -419,10 +426,12 @@ function newGame(prev, players, rounds, now) {
   const s = { gameNo: ((prev && prev.gameNo) || 0) + 1, rounds, round: 0, roster: {}, used: [], battles: [], cur: 0 };
   return newRound(s, players, now);
 }
+// The verse a given player raps in battle b.
+const verseOf = (b, id) => b.verses[id === b.a ? "a" : "b"];
 const allWritten = (s, players) => s.battles.every(b => [b.a, b.b].every(id => b.fills[id] || !players[id]));
 function startPerform(s, i, now) {
   if (i === 0) s.battles.forEach(b => [b.a, b.b].forEach(id => {
-    if (!b.fills[id]) b.fills[id] = randomFills(b.verse);
+    if (!b.fills[id]) b.fills[id] = randomFills(verseOf(b, id));
   }));
   const b = s.battles[i];
   s.cur = i; s.phase = "perform"; s.performAt = now + LEAD_MS;
@@ -435,7 +444,7 @@ const allVoted = (s, players, now) => now >= s.voteAt && voters(s, players).ever
 const rhymeTail = w => { const x = String(w || "").toLowerCase().replace(/[^a-z]/g, ""); const m = x.match(/[aeiouy]+[^aeiouy]*[aeiouy]*$/); return m ? m[0] : x; };
 const lastWord = t => String(t).trim().split(/\s+/).pop();
 function robotScore(b, who) {
-  const lines = verseTokens(b.verse, b.fills[b[who]]);
+  const lines = verseTokens(b.verses[who], b.fills[b[who]]);
   const ends = lines.map(toks => lastWord(toks[toks.length - 1].t));
   const fills = lines.flat().filter(t => t.fill).map(t => lastWord(t.t));
   // Only rhymes the player made count: each filled word that rhymes with a line ending or another filled word.
@@ -494,7 +503,7 @@ function applyAction(cur, a, ctx) {
     if (cur.phase !== "write") return null;
     const b = cur.battles.find(b => b.a === a.pid || b.b === a.pid);
     if (!b || !Array.isArray(a.fills)) return null;
-    const need = blanks(b.verse).length, fills = a.fills.slice(0, need).map(cleanFill);
+    const need = blanks(verseOf(b, a.pid)).length, fills = a.fills.slice(0, need).map(cleanFill);
     if (fills.length !== need || fills.some(f => !f)) return null;
     b.fills[a.pid] = fills;
     if (allWritten(cur, players)) startPerform(cur, 0, now);
@@ -547,7 +556,7 @@ function setSeat(join) {
   else if (hostConn && hostConn.open) hostConn.send({ type: "seat", seat: mySeat });
 }
 
-// ---------- audio: a boom-bap loop and the robot's voice ----------
+// ---------- audio: a boom-bap loop (no voice: the players do the rapping) ----------
 let actx = null, noiseBuf = null, lastStep = -1;
 function audio() {
   if (!sound) return null;
@@ -591,7 +600,7 @@ function scheduleBeat(rel, end) {
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 function btn(text, cls, fn) { const b = el("button", "btn " + (cls || ""), text); b.type = "button"; b.onclick = fn; return b; }
 const ord = n => ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"][n] || String(n);
-let view = { key: null, plan: null, spoken: new Set() };
+let view = { key: null, plan: null };
 
 function myBattle(s) { return s && s.battles.find(b => b.a === me.id || b.b === me.id); }
 function timerEl() { const t = el("span", "timer"); t.dataset.deadline = "1"; return t; }
@@ -618,7 +627,7 @@ function robot() {
 // A verse as plain text, with the filled words highlighted.
 function versePara(b, who) {
   const wrap = el("div");
-  verseTokens(b.verse, b.fills[b[who]]).forEach(toks => {
+  verseTokens(b.verses[who], b.fills[b[who]]).forEach(toks => {
     const p = el("p");
     toks.forEach((tk, i) => { if (i) p.append(" "); p.append(tk.fill ? el("span", "fillw", tk.t) : tk.t, tk.tail); });
     wrap.append(p);
@@ -655,6 +664,10 @@ function renderRail() {
   });
   $("endBtn").hidden = !(s && s.phase !== "final" && players[me.id]);
   $("soundBtn").textContent = `Beat: ${sound ? "on" : "off"}`;
+  const nb = Object.values(players).filter(p => p.bot).length;
+  $("botsBtn").textContent = nb ? "Remove robot players" : "Add 5 robot players";
+  $("botsBtn").disabled = mode !== "online" || !isHost;
+  $("botsNote").textContent = mode === "online" && !isHost ? "Only the host's tab can add robots." : "";
 }
 
 function mainKey() {
@@ -669,7 +682,7 @@ function renderMain() {
   const s = state, main = $("main"), key = mainKey();
   // Write and perform views hold inputs or an animation, so only rebuild them when the step changes.
   if (key === view.key && s && (s.phase === "write" || s.phase === "perform")) { updateMain(); return; }
-  if (key !== view.key) { view.autoSend = null; lastStep = -1; view.spoken = new Set(); view.plan = null; }
+  if (key !== view.key) { view.autoSend = null; lastStep = -1; view.plan = null; }
   view.key = key;
   main.replaceChildren();
   if (mode !== "online") { const st = stageShell("Rhyme Bot", null); const mc = el("div", "mc"); mc.append(robot(), el("p", "status", mode === "connecting" ? "Connecting to the room…" : "Online play needs a network connection that allows WebRTC.")); st.append(mc); main.append(st); return; }
@@ -708,10 +721,10 @@ function writeView(s) {
   const st = stageShell(`Round ${s.round} of ${s.rounds} · Writing`, b ? matchup(b) : null, true);
   if (b && !b.fills[me.id]) {
     const opp = b.a === me.id ? b.b : b.a;
-    st.append(el("p", "status", `You're battling ${nameOf(opp)}. You both get this verse. Fill the blanks, and try to land the rhymes.`));
+    st.append(el("p", "status", `You're battling ${nameOf(opp)}. Here's your verse; they get a different one. Fill the blanks, and try to land the rhymes.`));
     const f = el("form", "write"), inputs = [];
     let k = 0;
-    VERSES[b.verse].forEach(line => {
+    VERSES[verseOf(b, me.id)].forEach(line => {
       const p = el("p", "wline");
       line.split(/(\[[^\]]+\])/).forEach(part => {
         if (/^\[[^\]]+\]$/.test(part)) {
@@ -731,7 +744,7 @@ function writeView(s) {
       f.append(p);
     });
     const fillAll = () => {
-      const vals = randomFills(b.verse, inputs.map(i => cleanFill(i.value)));
+      const vals = randomFills(verseOf(b, me.id), inputs.map(i => cleanFill(i.value)));
       inputs.forEach((inp, i) => { if (!cleanFill(inp.value)) { inp.value = vals[i]; store.set(`rb-draft-${s.gameNo}-${s.round}-${i}`, inp.value); } });
       return vals;
     };
@@ -770,9 +783,9 @@ function performView(s) {
     const box = el("div", "verse"); box.dataset.who = who; box.hidden = true;
     box.style.setProperty("--who", `var(--${who})`);
     box.append(el("div", "who c" + who, nameOf(b[who])));
-    box.append(el("p", "cue", b[who] === me.id ? "🎤 You're on the mic! Rap these lines out loud with the beat." : `🎤 ${nameOf(b[who])} is on the mic. Listen up.`));
+    box.append(el("p", "cue", b[who] === me.id ? "🎤 You're on the mic! Rap these lines out loud with the beat." : players[b[who]] && players[b[who]].bot ? `🤖 ${nameOf(b[who])} is a robot player. Read along, or rap it for them!` : `🎤 ${nameOf(b[who])} is on the mic. Listen up.`));
     view.plan.segs.filter(g => g.kind === "line" && g.who === who).forEach(g => {
-      const p = el("p", "line");
+      const p = el("p", "line"); p.dataset.start = g.start; p.dataset.end = g.end + 2 * STEP;
       g.words.forEach((w, i) => { if (i) p.append(" "); const sp = el("span", "w" + (w.fill ? " fill" : ""), w.t + w.tail); sp.dataset.at = w.at; p.append(sp); });
       box.append(p);
     });
@@ -886,7 +899,11 @@ function frame() {
   $("preroll").hidden = rel >= 0;
   document.querySelectorAll("#lyrics .verse[data-who]").forEach(v => v.hidden = rel < 0 || (who ? v.dataset.who !== who : v.dataset.who !== "b"));
   bot.style.setProperty("--glow", who ? `var(--${who})` : "var(--hi)");
-  bot.className = "bot " + (seg && seg.kind === "line" && rel < seg.end ? "talk" : "idle");
+  bot.className = "bot " + (rel >= 0 && rel < P.total ? "groove" : "idle");
+  document.querySelectorAll("#lyrics .line").forEach(l => {
+    const a = Number(l.dataset.start), z = Number(l.dataset.end);
+    l.classList.toggle("cur", rel >= a && rel < z); l.classList.toggle("past", rel >= z);
+  });
   document.querySelectorAll("#lyrics .w").forEach(w => {
     const at = Number(w.dataset.at), on = rel >= at;
     if (on && !w.classList.contains("on")) { w.classList.add("on"); if (rel - at < 400) w.classList.add("now"); }
@@ -925,6 +942,44 @@ $("tableForm").addEventListener("submit", ev => {
   if (c !== code) openRoom(c);
 });
 window.addEventListener("hashchange", () => { const c = currentCode(); if (c !== code) openRoom(c); });
+
+// ---------- test mode: robot players (run by the host) ----------
+// Robots are ordinary seats in `players` with bot: true. The host acts for them: they fill their
+// blanks from the word bank a few seconds into the writing phase and vote for a random rapper.
+const BOT_NAMES = ["MC Sprocket", "Lil Circuit", "DJ Bolt", "Grandmaster Gear", "Byte Lyfe", "Notorious R.A.M.", "Young Widget"];
+const botIds = () => Object.keys(players).filter(id => players[id].bot);
+const botDue = new Map(); // `${stepKey}|${id}` -> time the robot acts
+function setBots(on) {
+  if (!isHost) { toast("Only the host can add robot players."); return; }
+  botIds().forEach(id => delete players[id]);
+  if (on) shuffle(BOT_NAMES).slice(0, 5).forEach((name, i) => players["bot-" + (i + 1)] = { name: "🤖 " + name, at: Date.now() + i, bot: true });
+  hostBroadcast(); render();
+  toast(on ? "5 robot players joined. Start the battle when you're ready." : "Robot players left.");
+}
+function botsAct() {
+  const s = state; if (!isHost || !s || !botIds().length) return;
+  const t = Date.now(), key = stepKey(s);
+  const due = (id, min, max) => {
+    const k = key + "|" + id;
+    if (!botDue.has(k)) { if (botDue.size > 200) botDue.clear(); botDue.set(k, t + min + Math.random() * (max - min)); }
+    return t >= botDue.get(k);
+  };
+  if (s.phase === "write") {
+    for (const b of s.battles) for (const id of [b.a, b.b]) {
+      if (players[id] && players[id].bot && !b.fills[id] && due(id, 3000, 12000)) {
+        hostApply({ kind: "submit", gameNo: s.gameNo, fills: randomFills(verseOf(b, id)), pid: id }); return;
+      }
+    }
+  } else if (s.phase === "perform" && t >= s.voteAt) {
+    const b = s.battles[s.cur];
+    for (const id of botIds()) {
+      if (id !== b.a && id !== b.b && !b.votes[id] && due(id, 1000, 6000)) {
+        hostApply({ kind: "vote", gameNo: s.gameNo, key, pick: Math.random() < .5 ? "a" : "b", pid: id }); return;
+      }
+    }
+  }
+}
+$("botsBtn").onclick = () => setBots(!botIds().length);
 
 // ---------- peer-to-peer ----------
 // The first browser in a room claims its peer id and hosts; everyone else connects to it.
@@ -980,7 +1035,7 @@ function becomeHost(c) {
   }, 3000);
   // The host runs the clock: it moves the game along when a timer runs out or everyone is done.
   clearInterval(tickTimer);
-  tickTimer = setInterval(() => { if (state && tickDue(state, players, Date.now())) hostApply({ kind: "tick", gameNo: state.gameNo, key: stepKey(state), pid: me.id }); }, 400);
+  tickTimer = setInterval(() => { botsAct(); if (state && tickDue(state, players, Date.now())) hostApply({ kind: "tick", gameNo: state.gameNo, key: stepKey(state), pid: me.id }); }, 400);
   banner("You're hosting this room. Keep this tab open while you play; if you leave, another player takes over.");
   render();
 }

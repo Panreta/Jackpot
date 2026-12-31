@@ -4,7 +4,7 @@ Online party games. **Play:** https://panreta.github.io/Jackpot/
 
 ## Rhyme Bot
 
-A rap battle game for 2+ players. Each round, players are paired into battles and both rappers in a battle get the same verse with blanks. Fill them in (try to rhyme, or hit 🎲 for a random word; empty blanks get random words when time runs out). Then the robot MC puts each verse on screen word by word over a beat, and the rapper performs it out loud. Everyone not in that battle votes: 100 points per vote, plus 100 for the winner. With an odd number of players, one person sits out each round and judges. With just 2 players, the robot judges, mostly on rhymes. Play it at `/rhymebot/`.
+A rap battle game for 2+ players. Each round, players are paired into battles and each rapper in a battle gets their own verse with blanks. Fill them in (try to rhyme, or hit 🎲 for a random word; empty blanks get random words when time runs out). Then the robot MC plays a beat and shows each verse as subtitles beside it, lighting up the line to rap, and the rapper performs it out loud. Everyone not in that battle votes: 100 points per vote, plus 100 for the winner. With an odd number of players, one person sits out each round and judges. With just 2 players, the robot judges, mostly on rhymes. To try it alone, the host can click **Add 5 robot players** (Test mode panel): robots fill their blanks with random words and vote for a random rapper. Play it at `/rhymebot/`.
 
 ## Fieldwork
 
